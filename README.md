@@ -48,7 +48,7 @@
 
 ## Overview
 
-**CYBER GLORY** (formerly *TYNEX GLORY*) is a Python **aiohttp** web application that controls a
+**CYBER GLORY** is a Python **aiohttp** web application that controls a
 **Free Fire BR-ranked squad bot engine**. It can create guest accounts, log them in, assemble a
 4-player squad, join a guild/clan, search ranked matches and keep the session alive — all from a
 browser dashboard.
