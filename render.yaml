@@ -1,0 +1,21 @@
+# Render Blueprint for CYBER GLORY
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: cyber-glory
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    autoDeploy: true
+    envVars:
+      - key: WEB_HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: 3.12.7
+    # Free instances use an ephemeral disk: data/ resets on every deploy/restart.
+    # On a paid plan, attach a persistent disk so sessions/bots survive restarts:
+    # disk:
+    #   name: cyber-glory-data
+    #   mountPath: /opt/render/project/src/data
+    #   sizeGB: 1

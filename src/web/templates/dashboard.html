@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c110f">
+<link rel="icon" type="image/jpeg" href="/assets/cyber-logo.jpg">
+<link rel="apple-touch-icon" href="/assets/cyber-logo.jpg">
+<title>CYBER • Admin Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+:root{
+  --md-bg:#0c110f;
+  --md-surface:#141c18;
+  --md-surface-2:#1b2520;
+  --md-surface-3:#233029;
+  --md-outline:rgba(166,218,191,.14);
+  --md-outline-2:rgba(166,218,191,.26);
+  --md-primary:#22d3ee;
+  --md-on-primary:#082f49;
+  --md-primary-container:#123047;
+  --md-on-primary-container:#a5f3fc;
+  --md-secondary-container:#1d2e28;
+  --md-cyan:#38bdf8;
+  --md-amber:#fbbf24;
+  --md-danger:#f87171;
+  --md-text:#e7f2ec;
+  --md-subtext:#9ab0a5;
+  --md-muted:#6c8277;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100vh;background:var(--md-bg);color:var(--md-text);overflow-x:hidden}
+body{
+  padding-bottom:calc(88px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 12% 0%,rgba(34,211,238,.09),transparent 36%),
+    radial-gradient(circle at 92% 14%,rgba(56,189,248,.07),transparent 34%),
+    var(--md-bg);
+}
+button,input,select{font:inherit}
+button{cursor:pointer}
+
+.appbar{
+  position:sticky;top:0;z-index:120;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:max(12px,env(safe-area-inset-top)) 16px 12px;
+  background:rgba(12,17,15,.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--md-outline);
+}
+.appbar-inner{
+  width:100%;max-width:760px;margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.ab-left{display:flex;align-items:center;gap:12px;min-width:0}
+.ab-icon{
+  width:42px;height:42px;border-radius:14px;overflow:hidden;flex-shrink:0;
+  background:var(--md-surface-2);border:1.5px solid rgba(34,211,238,.32);
+}
+.ab-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.ab-title{font-size:17px;font-weight:800;letter-spacing:-.2px;color:var(--md-text);line-height:1.2}
+.ab-sub{font-size:11.5px;color:var(--md-subtext);font-weight:600;display:flex;align-items:center;gap:6px}
+.ab-sub .live-dot{width:7px;height:7px;border-radius:50%;background:var(--md-primary);box-shadow:0 0 8px var(--md-primary);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.ab-right{display:flex;align-items:center;gap:8px}
+.icon-pill{
+  height:38px;padding:0 14px;border-radius:999px;
+  background:var(--md-surface-2);border:1px solid var(--md-outline);
+  color:var(--md-text);font-size:12px;font-weight:700;
+  display:inline-flex;align-items:center;gap:7px;text-decoration:none;transition:.18s;
+}
+.icon-pill i{color:var(--md-primary)}
+.icon-pill:active{transform:scale(.96)}
+.avatar-fab{
+  width:38px;height:38px;border-radius:50%;border:0;
+  background:var(--md-primary-container);color:var(--md-on-primary-container);
+  font-weight:800;font-size:14px;display:grid;place-items:center;
+}
+
+.menu-sheet{
+  position:fixed;top:64px;right:max(16px,calc(50% - 380px));z-index:250;
+  width:230px;background:var(--md-surface-2);border:1px solid var(--md-outline-2);
+  border-radius:22px;padding:8px;display:none;
+  box-shadow:0 20px 50px rgba(0,0,0,.65);
+}
+.menu-sheet.open{display:block;animation:popIn .18s cubic-bezier(.2,0,0,1)}
+@keyframes popIn{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}
+.menu-email{padding:10px 12px 8px;font-size:11.5px;font-weight:700;color:var(--md-primary);border-bottom:1px solid var(--md-outline);margin-bottom:4px;word-break:break-all}
+.menu-sheet button{
+  width:100%;height:42px;padding:0 12px;border:0;border-radius:14px;
+  background:transparent;color:var(--md-text);font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:10px;text-align:left;
+}
+.menu-sheet button:hover{background:var(--md-surface-3)}
+.menu-sheet button.danger{color:var(--md-danger)}
+
+.container{max-width:760px;margin:0 auto;padding:16px}
+.tab-view{display:none;animation:fadeSlide .22s ease}
+.tab-view.active{display:block}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.qs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.qs-tile{
+  background:var(--md-surface);border:1px solid var(--md-outline);
+  border-radius:22px;padding:14px 12px;
+  display:flex;flex-direction:column;gap:6px;
+}
+.qs-tile.accent{background:var(--md-primary-container);border-color:rgba(34,211,238,.3)}
+.qs-top{display:flex;align-items:center;justify-content:space-between;color:var(--md-subtext);font-size:11px;font-weight:700}
+.qs-tile.accent .qs-top{color:var(--md-on-primary-container)}
+.qs-val{font:800 20px/1.1 'JetBrains Mono',monospace;color:var(--md-text)}
+.qs-tile.accent .qs-val{color:#fff}
+.qs-sub{font-size:10.5px;color:var(--md-muted);font-weight:600}
+.qs-tile.accent .qs-sub{color:var(--md-on-primary-container)}
+
+.md-card{
+  background:var(--md-surface);border:1px solid var(--md-outline);
+  border-radius:28px;padding:20px;margin-bottom:16px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.ch-left{display:flex;align-items:center;gap:12px}
+.ch-ic{
+  width:42px;height:42px;border-radius:14px;
+  background:var(--md-primary-container);color:var(--md-primary);
+  display:grid;place-items:center;font-size:16px;flex-shrink:0;
+}
+.ch-title{font-size:16px;font-weight:800;color:var(--md-text)}
+.ch-sub{font-size:12px;color:var(--md-subtext);margin-top:1px}
+
+.form-grid{display:grid;grid-template-columns:1.1fr 1.3fr 1fr;gap:12px;margin-bottom:16px}
+.field label{display:block;font-size:11.5px;font-weight:700;color:var(--md-subtext);margin:0 0 6px 4px}
+.field input,.field select{
+  width:100%;height:50px;padding:0 14px;border-radius:16px;
+  background:var(--md-surface-2);border:1.5px solid var(--md-outline);
+  color:var(--md-text);font-size:14px;font-weight:600;outline:none;transition:.2s;
+}
+.field input:focus,.field select:focus{border-color:var(--md-primary);background:var(--md-surface-3)}
+
+.fab-btn{
+  width:100%;height:54px;border:0;border-radius:999px;
+  background:var(--md-primary);color:var(--md-on-primary);
+  font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;
+  box-shadow:0 10px 26px rgba(34,211,238,.22);transition:.18s;
+}
+.fab-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 14px 32px rgba(34,211,238,.32)}
+.fab-btn:active:not(:disabled){transform:scale(.98)}
+.fab-btn:disabled{opacity:.55;cursor:not-allowed}
+
+.chip-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px}
+.chip{
+  height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--md-outline);
+  background:var(--md-surface-2);color:var(--md-subtext);font-size:12px;font-weight:700;white-space:nowrap;
+}
+.chip.active{background:var(--md-primary-container);border-color:var(--md-primary);color:var(--md-on-primary-container)}
+.search-pill{
+  height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--md-outline);
+  background:var(--md-surface-2);color:var(--md-text);font-size:12.5px;outline:none;min-width:180px;
+}
+.search-pill:focus{border-color:var(--md-primary)}
+
+.squad-card{
+  background:var(--md-surface-2);border:1px solid var(--md-outline);
+  border-radius:24px;padding:16px;margin-bottom:12px;transition:.2s;
+}
+.squad-card:hover{border-color:var(--md-outline-2)}
+.sq-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sq-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.sq-emblem{
+  width:48px;height:48px;border-radius:16px;overflow:hidden;position:relative;
+  background:var(--md-surface);border:1.5px solid rgba(34,211,238,.3);flex-shrink:0;
+}
+.sq-emblem img{width:100%;height:100%;object-fit:cover}
+.sq-lv{
+  position:absolute;bottom:2px;right:2px;padding:1px 5px;border-radius:6px;
+  background:rgba(0,0,0,.82);color:var(--md-primary);font:800 9px 'JetBrains Mono',monospace;
+}
+.sq-name{font-size:16px;font-weight:800;color:#fff;line-height:1.25}
+.sq-meta{font-size:11.5px;color:var(--md-subtext);margin-top:3px;font-family:'JetBrains Mono',monospace}
+.sq-glory-pill{
+  text-align:right;background:var(--md-surface);border:1px solid var(--md-outline);
+  padding:8px 12px;border-radius:16px;
+}
+.sq-glory-pill .lbl{font-size:9.5px;font-weight:800;color:var(--md-subtext);text-transform:uppercase;letter-spacing:.5px}
+.sq-glory-pill .val{font:800 17px 'JetBrains Mono',monospace;color:var(--md-primary);margin-top:2px}
+.sq-glory-pill .gain{font:700 11px 'JetBrains Mono',monospace;color:#4ade80}
+
+.sq-metrics{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+  margin:14px 0;padding:12px;border-radius:18px;background:var(--md-surface);
+}
+.sqm .k{font-size:10px;font-weight:700;color:var(--md-muted);text-transform:uppercase}
+.sqm .v{font:800 13.5px 'JetBrains Mono',monospace;color:var(--md-text);margin-top:3px}
+.sqm .v.cyan{color:var(--md-cyan)}
+.sqm .v.green{color:var(--md-primary)}
+
+.bot-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.bot-pill{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;border-radius:14px;background:var(--md-surface);border:1px solid var(--md-outline);
+}
+.bp-name{font-size:12px;font-weight:700;color:var(--md-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bp-uid{font:600 10px 'JetBrains Mono',monospace;color:var(--md-muted)}
+.bp-st{
+  font:800 9.5px 'JetBrains Mono',monospace;padding:3px 8px;border-radius:999px;
+  background:rgba(34,211,238,.13);color:var(--md-primary);white-space:nowrap;
+}
+.bp-st.match{background:rgba(56,189,248,.15);color:var(--md-cyan)}
+.bp-st.warn{background:rgba(251,191,36,.15);color:var(--md-amber)}
+.bp-st.off{background:rgba(248,113,113,.15);color:var(--md-danger)}
+
+.sq-actions{display:flex;flex-wrap:wrap;gap:8px}
+.tonal-btn{
+  flex:1;min-width:86px;height:38px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--md-outline);background:var(--md-surface);
+  color:var(--md-text);font-size:12px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.16s;
+}
+.tonal-btn:hover{background:var(--md-surface-3);border-color:var(--md-outline-2)}
+.tonal-btn:active{transform:scale(.97)}
+.tonal-btn.primary{background:var(--md-primary-container);color:var(--md-on-primary-container);border-color:rgba(34,211,238,.3)}
+.tonal-btn.danger{color:var(--md-danger);border-color:rgba(248,113,113,.25)}
+
+.action-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.act-tile{
+  height:56px;padding:0 16px;border-radius:20px;border:1px solid var(--md-outline);
+  background:var(--md-surface-2);color:var(--md-text);font-size:13px;font-weight:700;
+  display:flex;align-items:center;gap:12px;transition:.18s;
+}
+.act-tile i{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+  background:var(--md-primary-container);color:var(--md-primary);font-size:14px;flex-shrink:0;
+}
+.act-tile:active{transform:scale(.98)}
+.act-tile.danger i{background:rgba(248,113,113,.15);color:var(--md-danger)}
+
+.empty-state{
+  text-align:center;padding:34px 16px;color:var(--md-subtext);
+}
+.empty-state .ic{
+  width:56px;height:56px;border-radius:20px;margin:0 auto 12px;
+  background:var(--md-surface-2);color:var(--md-primary);
+  display:grid;place-items:center;font-size:22px;
+}
+.empty-state h4{font-size:15px;color:var(--md-text);margin-bottom:4px}
+.empty-state p{font-size:12.5px;color:var(--md-muted)}
+
+.list-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 14px;border-radius:18px;background:var(--md-surface-2);
+  border:1px solid var(--md-outline);margin-bottom:9px;
+}
+.lr-left{display:flex;align-items:center;gap:12px;min-width:0}
+.lr-ic{
+  width:40px;height:40px;border-radius:13px;flex-shrink:0;
+  background:var(--md-primary-container);color:var(--md-primary);
+  display:grid;place-items:center;font-size:15px;
+}
+.lr-title{font-size:14px;font-weight:700;color:var(--md-text);word-break:break-all}
+.lr-sub{font-size:11.5px;color:var(--md-subtext);margin-top:2px}
+.lr-badge{
+  padding:5px 11px;border-radius:999px;background:var(--md-primary-container);
+  color:var(--md-on-primary-container);font:800 11px 'JetBrains Mono',monospace;white-space:nowrap;
+}
+
+.msg-banner{display:none;padding:11px 14px;border-radius:14px;margin-top:12px;font-size:12.5px;font-weight:700}
+.msg-banner.ok{display:block;background:rgba(34,211,238,.14);color:var(--md-primary);border:1px solid rgba(34,211,238,.3)}
+.msg-banner.err{display:block;background:rgba(248,113,113,.14);color:var(--md-danger);border:1px solid rgba(248,113,113,.3)}
+
+.bottom-bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:140;
+  background:rgba(18,26,22,.94);backdrop-filter:blur(22px);
+  border-top:1px solid var(--md-outline);
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+.bb-inner{
+  max-width:560px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+}
+.nav-item{
+  border:0;background:transparent;color:var(--md-subtext);
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:4px 0;font-size:11.5px;font-weight:700;
+}
+.nav-item .pill-ic{
+  width:56px;height:30px;border-radius:999px;
+  display:grid;place-items:center;font-size:15px;transition:.2s cubic-bezier(.2,0,0,1);
+}
+.nav-item.active{color:var(--md-text)}
+.nav-item.active .pill-ic{background:var(--md-primary-container);color:var(--md-on-primary-container)}
+
+.sheet-backdrop{
+  position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.66);backdrop-filter:blur(6px);
+  display:none;align-items:flex-end;justify-content:center;
+}
+.sheet-backdrop.open{display:flex}
+.bottom-sheet{
+  width:100%;max-width:640px;max-height:86vh;overflow-y:auto;
+  background:var(--md-surface);border:1px solid var(--md-outline-2);
+  border-radius:30px 30px 0 0;padding:12px 20px calc(24px + env(safe-area-inset-bottom));
+  animation:slideSheet .25s cubic-bezier(.2,0,0,1);
+}
+@keyframes slideSheet{from{transform:translateY(100%)}to{transform:none}}
+.sheet-handle{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.22);margin:4px auto 16px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.sheet-head h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px}
+.sheet-close{width:36px;height:36px;border-radius:50%;border:0;background:var(--md-surface-2);color:var(--md-text)}
+
+.snackbar-wrap{
+  position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  z-index:400;display:grid;gap:8px;width:min(92vw,420px);pointer-events:none;
+}
+.snackbar{
+  padding:13px 18px;border-radius:16px;background:#26352e;color:#fff;
+  font-size:13px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.5);
+  border:1px solid var(--md-outline-2);display:flex;align-items:center;gap:10px;
+  animation:popIn .2s ease;
+}
+.snackbar.error{background:#3b1d1d;border-color:rgba(248,113,113,.4);color:#fecaca}
+
+@media(max-width:640px){
+  .qs-grid{grid-template-columns:repeat(2,1fr)}
+  .form-grid{grid-template-columns:1fr}
+  .sq-metrics{grid-template-columns:repeat(2,1fr)}
+  .bot-pills{grid-template-columns:1fr}
+  .action-tiles{grid-template-columns:1fr}
+}
+</style>
+<style>
+.cp-newbox{margin-top:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.18);font:600 12.5px 'JetBrains Mono',monospace;line-height:1.9;word-break:break-all;user-select:all}
+.cp-list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;margin-top:6px}
+.cp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:12.5px}
+.cp-row b{font-family:'JetBrains Mono',monospace;letter-spacing:.3px}
+.cp-row small{display:block;color:var(--md-subtext);font-size:10.5px;margin-top:2px}
+.cp-pill{padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(74,222,128,.14);color:#4ade80;white-space:nowrap}
+.cp-pill.used{background:rgba(255,255,255,.08);color:var(--md-subtext)}
+.cp-mini{border:0;border-radius:9px;padding:7px 10px;font-weight:800;font-size:11px;cursor:pointer;background:rgba(255,255,255,.1);color:inherit}
+.cp-mini.red{background:rgba(239,68,68,.16);color:#f87171}
+.cp-ghost{margin-top:10px;width:100%;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--md-subtext);font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="appbar-inner">
+    <div class="ab-left">
+      <div class="ab-icon"><img src="/assets/cyber-logo.jpg" alt="CYBER"></div>
+      <div>
+        <div class="ab-title">CYBER</div>
+        <div class="ab-sub"><span class="live-dot"></span><span id="last-sync-lbl">CYBER Live Sync</span> · @CYBER_OFFICIAL</div>
+      </div>
+    </div>
+    <div class="ab-right">
+      <a href="/index" class="icon-pill"><i class="fa-solid fa-terminal"></i><span>Console</span></a>
+      <button class="avatar-fab" id="avatar-btn" onclick="toggleMenu()">A</button>
+    </div>
+  </div>
+</header>
+
+<div class="menu-sheet" id="menu-sheet">
+  <div class="menu-email" id="menu-email">admin</div>
+  <button onclick="location.href='/index'"><i class="fa-solid fa-terminal"></i>Live Telemetry Console</button>
+  <button onclick="switchTab('coupons',document.querySelector('[data-tab=coupons]'));closeMenu()"><i class="fa-solid fa-users"></i>Users &amp; Coupons</button>
+  <button onclick="switchTab('engine',document.querySelector('[data-tab=engine]'));closeMenu()"><i class="fa-solid fa-sliders"></i>Control Center</button>
+  <button onclick="goSettings('brand')"><i class="fa-solid fa-palette"></i>Website Branding</button>
+  <button onclick="goSettings('account')"><i class="fa-solid fa-user-shield"></i>Admin Credentials</button>
+  <button class="danger" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i>Sign Out</button>
+</div>
+
+<main class="container">
+
+  <section class="tab-view active" id="page-home">
+    <button class="brand-cta" onclick="goSettings('brand')"><span class="ic"><i class="fa-solid fa-palette"></i></span><span><b>Website Name, Logo &amp; Color</b><small>Tap to edit branding, footer, support link, maintenance</small></span></button>
+    <div class="qs-grid">
+      <div class="qs-tile accent">
+        <div class="qs-top"><span>ONLINE BOTS</span><i class="fa-solid fa-robot"></i></div>
+        <div class="qs-val" id="st-online">0</div>
+        <div class="qs-sub" id="st-total-bots">0 total workers</div>
+      </div>
+      <div class="qs-tile">
+        <div class="qs-top"><span>IN MATCH</span><i class="fa-solid fa-gamepad"></i></div>
+        <div class="qs-val" id="st-matches-live">0</div>
+        <div class="qs-sub" id="st-matches-done">0 finished</div>
+      </div>
+      <div class="qs-tile">
+        <div class="qs-top"><span>WEEKLY GLORY</span><i class="fa-solid fa-trophy"></i></div>
+        <div class="qs-val" id="st-glory">0</div>
+        <div class="qs-sub" id="st-glory-gain">+0 session</div>
+      </div>
+      <div class="qs-tile">
+        <div class="qs-top"><span>ACTIVE GUILDS</span><i class="fa-solid fa-shield-halved"></i></div>
+        <div class="qs-val" id="st-guilds">0</div>
+        <div class="qs-sub">OB55 BR Mode</div>
+      </div>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-rocket"></i></div>
+          <div>
+            <div class="ch-title">Deploy New Guild Squad</div>
+            <div class="ch-sub">Auto-generates active guest accounts &amp; starts BR Glory loop</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="g-region">Server Region</label>
+          <select id="g-region">
+            <option value="BD">BD — Bangladesh</option>
+            <option value="IND">IND — India</option>
+            <option value="ID">ID — Indonesia</option>
+            <option value="ME">ME — Middle East</option>
+            <option value="PK">PK — Pakistan</option>
+            <option value="VN">VN — Vietnam</option>
+            <option value="TH">TH — Thailand</option>
+            <option value="BR">BR — Brazil</option>
+            <option value="NA">NA — North America</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="g-clan">Guild / Clan ID</label>
+          <input id="g-clan" type="text" inputmode="numeric" placeholder="e.g. 3101807266">
+        </div>
+        <div class="field">
+          <label for="g-count">Squad Size</label>
+          <select id="g-count">
+            <option value="4" selected>4 Bots (Full Squad)</option>
+            <option value="3">3 Bots</option>
+            <option value="2">2 Bots</option>
+            <option value="1">1 Bot</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="fab-btn" id="launch-btn" onclick="launchSquad()">
+        <i class="fa-solid fa-bolt"></i>
+        <span id="launch-txt">Launch Guild Squad</span>
+      </button>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-layer-group"></i></div>
+          <div>
+            <div class="ch-title">Running Guild Squads</div>
+            <div class="ch-sub">Real-time clan telemetry &amp; squad controls</div>
+          </div>
+        </div>
+        <button class="tonal-btn" style="flex:0 0 auto" onclick="manualRefresh()"><i class="fa-solid fa-rotate"></i>Refresh</button>
+      </div>
+
+      <div class="chip-row" id="filter-bar" style="display:none">
+        <div class="chips">
+          <button class="chip active" onclick="setFilter('all',this)">All</button>
+          <button class="chip" onclick="setFilter('match',this)">In Match</button>
+          <button class="chip" onclick="setFilter('search',this)">Searching</button>
+          <button class="chip" onclick="setFilter('paused',this)">Paused</button>
+        </div>
+        <input class="search-pill" id="sq-search" type="search" placeholder="Search guild or UID…" oninput="renderSquads()">
+      </div>
+
+      <div id="squads-container">
+        <div class="empty-state">
+          <div class="ic"><i class="fa-solid fa-satellite-dish"></i></div>
+          <h4>No Active Squads Yet</h4>
+          <p>Enter a Guild ID above and tap Launch Guild Squad to begin farming OB55 glory.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-view" id="page-engine">
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-sliders"></i></div>
+          <div>
+            <div class="ch-title">Quick System Actions</div>
+            <div class="ch-sub">Control all active squads and telemetry with one tap</div>
+          </div>
+        </div>
+      </div>
+      <div class="action-tiles">
+        <button class="act-tile" onclick="bulkAction('sync_guilds')"><i class="fa-solid fa-arrows-rotate"></i><span>Sync All Guild Glory</span></button>
+        <button class="act-tile" onclick="bulkAction('resume_all')"><i class="fa-solid fa-play"></i><span>Resume All Bots</span></button>
+        <button class="act-tile" onclick="bulkAction('pause_all')"><i class="fa-solid fa-pause"></i><span>Pause All Bots</span></button>
+        <button class="act-tile" onclick="bulkAction('restart_all')"><i class="fa-solid fa-rotate"></i><span>Restart All Squads</span></button>
+        <button class="act-tile" onclick="location.href='/index'"><i class="fa-solid fa-terminal"></i><span>Open Live Console</span></button>
+        <button class="act-tile danger" onclick="bulkAction('clear_logs')"><i class="fa-solid fa-broom"></i><span>Clear Activity Logs</span></button>
+      </div>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-gauge-high"></i></div>
+          <div>
+            <div class="ch-title">OB55 Engine Live Tuning</div>
+            <div class="ch-sub">Changes apply immediately without restarting active bots</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="field"><label>Max Parallel Matches (0 = Unlimited)</label><input id="eng-conc" type="number" min="0" max="100" value="0"></div>
+        <div class="field"><label>Match Idle Timeout (sec)</label><input id="eng-idle" type="number" min="8" max="300" value="22"></div>
+        <div class="field"><label>Search Timeout (sec)</label><input id="eng-search" type="number" min="15" max="180" value="45"></div>
+        <div class="field"><label>Token Cache TTL (sec)</label><input id="eng-ttl" type="number" min="300" max="43200" value="21600"></div>
+      </div>
+      <button class="fab-btn" onclick="saveEngine()"><i class="fa-solid fa-check"></i><span>Apply Engine Settings</span></button>
+      <div id="eng-msg" class="msg-banner"></div>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-user-plus"></i></div>
+          <div>
+            <div class="ch-title">Import Existing Guest Bot</div>
+            <div class="ch-sub">Attach an existing Free Fire guest UID &amp; password directly</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Guest UID</label><input id="man-uid" type="text" placeholder="Enter guest UID"></div>
+        <div class="field"><label>Guest Password</label><input id="man-pwd" type="text" placeholder="Enter password"></div>
+      </div>
+      <button class="fab-btn" onclick="addManualBot()"><i class="fa-solid fa-plug"></i><span>Connect Bot Worker</span></button>
+    </div>
+  </section>
+
+  <section class="tab-view" id="page-history">
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-clock-rotate-left"></i></div>
+          <div>
+            <div class="ch-title">Squad Deployment History</div>
+            <div class="ch-sub">Recent guilds launched from this Admin Console</div>
+          </div>
+        </div>
+      </div>
+      <div id="history-box"></div>
+    </div>
+  </section>
+
+  
+
+  
+
+<section class="tab-view" id="page-settings">
+<div class="seg" data-group="st"><button class="on" onclick="setSub('st','brand',this)">Branding</button><button onclick="setSub('st','account',this)">Account</button><button onclick="setSub('st','site',this)">Site</button></div>
+<div class="sub-pane active" data-group="st" data-sub="brand">
+    <div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-palette"></i></div>
+        <div><div class="ch-title">Website Branding</div><div class="ch-sub">Name, logo &amp; color — applies to every page</div></div></div></div>
+      <div style="padding:6px 16px 18px">
+        <div class="bi-row"><label>Website name</label><input type="text" id="br-name" maxlength="40" placeholder="CYBER GLORY"></div>
+        <div class="bi-row"><label>Tagline</label><input type="text" id="br-tag" maxlength="60" placeholder="BR Rank Glory System"></div>
+        <div class="bi-row"><label>Footer text (login page)</label><input type="text" id="br-foot" maxlength="80" placeholder="CYBER GLORY SYSTEM"></div>
+        <div class="bi-row"><label>Support link (Telegram / WhatsApp)</label><input type="url" id="br-sup" placeholder="https://t.me/yourname"></div>
+        <div class="bi-row"><label>Logo (PNG / JPG / WEBP, max 600 KB)</label>
+          <div class="bi-logo"><img id="br-prev" alt="">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="bi-btn" type="button" onclick="document.getElementById('br-file').click()">Choose logo</button>
+              <button class="bi-btn" type="button" onclick="brandResetLogo()">Reset</button></div></div>
+          <input type="file" id="br-file" accept="image/png,image/jpeg,image/webp" hidden onchange="brandPick(this)"></div>
+        <div class="bi-row"><label>Theme color</label><input type="color" id="br-color" value="#d9a95b"></div>
+        <div class="bi-row"><label>Maintenance mode</label>
+          <div class="bi-switch"><span>Block users while you update</span><input type="checkbox" id="br-mt"></div>
+          <textarea id="br-mtmsg" maxlength="200" placeholder="We are updating the system. Please come back soon."></textarea></div>
+        <button class="btn" type="button" style="width:100%;padding:15px;border-radius:12px;font-weight:900" onclick="brandSave()">SAVE BRANDING</button>
+        <div class="bi-msg" id="br-msg"></div>
+      </div>
+    </div>
+  </div>
+<div class="sub-pane" data-group="st" data-sub="account">
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-user-shield"></i></div>
+          <div>
+            <div class="ch-title">Master Admin Account</div>
+            <div class="ch-sub">Powered by @CYBER_OFFICIAL</div>
+          </div>
+        </div>
+      </div>
+      <div class="list-row">
+        <div class="lr-left">
+          <div class="lr-ic"><i class="fa-solid fa-envelope"></i></div>
+          <div>
+            <div class="lr-title" id="acc-email">admin@domain.com</div>
+            <div class="lr-sub">Registered Admin Email</div>
+          </div>
+        </div>
+        <span class="lr-badge">OWNER</span>
+      </div>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <div class="ch-left">
+          <div class="ch-ic"><i class="fa-solid fa-key"></i></div>
+          <div>
+            <div class="ch-title">Update Admin Email or Password</div>
+            <div class="ch-sub">Verify your current password to update credentials</div>
+          </div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>New Admin Username (optional)</label>
+        <input id="pw-username" type="text" placeholder="Leave blank to keep current username">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>New Admin Email (optional)</label>
+        <input id="pw-email" type="email" placeholder="Leave blank to keep current email">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Current Password</label>
+        <input id="pw-old" type="password" placeholder="Enter current admin password">
+      </div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>New Password (optional)</label><input id="pw-new" type="password" placeholder="New password (8+)"></div>
+        <div class="field"><label>Confirm New Password</label><input id="pw-confirm" type="password" placeholder="Confirm new password"></div>
+      </div>
+      <button class="fab-btn" onclick="updateCredentials()"><i class="fa-solid fa-floppy-disk"></i><span>Save Credentials</span></button>
+      <div id="pw-msg" class="msg-banner"></div>
+    </div>
+  </div>
+<div class="sub-pane" data-group="st" data-sub="site"><div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-bullhorn"></i></div>
+        <div><div class="ch-title">Site Settings</div><div class="ch-sub">Buy-credits link and user notice</div></div></div></div>
+      <div class="field"><label>Buy / Contact link (Telegram, WhatsApp…)</label><input id="st-contact" type="url" placeholder="https://t.me/yourname"></div>
+      <div class="field"><label>Notice title (blank = no notice)</label><input id="st-ntitle" type="text" maxlength="80"></div>
+      <div class="field"><label>Notice message</label><input id="st-nmsg" type="text" maxlength="400"></div>
+      <button class="fab-btn" onclick="saveSite()"><i class="fa-solid fa-floppy-disk"></i><span>Save Settings</span></button>
+      <div id="st-msg" class="msg-banner"></div>
+    </div></div>
+</section>
+
+  <section class="tab-view" id="page-coupons">
+<div class="seg" data-group="cp"><button class="on" onclick="setSub('cp','users',this)">Users</button><button onclick="setSub('cp','coupons',this)">Coupons</button></div>
+<div class="sub-pane active" data-group="cp" data-sub="users">
+<div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-users"></i></div>
+        <div><div class="ch-title">Users &amp; Credits</div><div class="ch-sub">Add or remove credits manually</div></div></div></div>
+      <div id="cp-users" class="cp-list"></div>
+    </div>
+</div>
+<div class="sub-pane" data-group="cp" data-sub="coupons">
+<div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-ticket"></i></div>
+        <div><div class="ch-title">Coupon Codes</div><div class="ch-sub" id="cp-summary">Loading…</div></div></div></div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>How many codes</label><input id="cp-count" type="number" min="1" max="500" value="5"></div>
+        <div class="field"><label>Credits per code</label><input id="cp-credits" type="number" min="1" value="10"></div>
+      </div>
+      <button class="fab-btn" onclick="cpGenerate()"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Generate Codes</span></button>
+      <div id="cp-new" class="cp-newbox" style="display:none"></div>
+    </div>
+<div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-file-arrow-up"></i></div>
+        <div><div class="ch-title">Upload Codes (.txt)</div><div class="ch-sub">One code per line. Optional credits per line: <code>CODE,50</code></div></div></div></div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Text file</label><input id="cp-file" type="file" accept=".txt,.csv,text/plain"></div>
+        <div class="field"><label>Default credits</label><input id="cp-file-credits" type="number" min="1" value="10"></div>
+      </div>
+      <button class="fab-btn" onclick="cpUpload()"><i class="fa-solid fa-upload"></i><span>Upload &amp; Add Codes</span></button>
+      <div id="cp-up-msg" class="msg-banner"></div>
+    </div>
+<div class="md-card">
+      <div class="card-head"><div class="ch-left"><div class="ch-ic"><i class="fa-solid fa-list"></i></div>
+        <div><div class="ch-title">All Coupons</div><div class="ch-sub">Newest first</div></div></div></div>
+      <div id="cp-list" class="cp-list"></div>
+      <button class="cp-ghost" onclick="cpClearUsed()"><i class="fa-solid fa-broom"></i> Remove used coupons</button>
+    </div>
+</div>
+</section>
+
+</main>
+
+<nav class="bottom-bar">
+  <div class="bb-inner">
+    <button class="nav-item active" data-tab="home" onclick="switchTab('home',this)">
+      <span class="pill-ic"><i class="fa-solid fa-house"></i></span>
+      <span>Home</span>
+    </button>
+    <button class="nav-item" data-tab="engine" onclick="switchTab('engine',this)">
+      <span class="pill-ic"><i class="fa-solid fa-sliders"></i></span>
+      <span>Control</span>
+    </button>
+    <button class="nav-item" data-tab="coupons" onclick="switchTab('coupons',this)">
+      <span class="pill-ic"><i class="fa-solid fa-users"></i></span>
+      <span>Users</span>
+    </button>
+    <button class="nav-item" data-tab="history" onclick="switchTab('history',this)">
+      <span class="pill-ic"><i class="fa-solid fa-clock-rotate-left"></i></span>
+      <span>History</span>
+    </button>
+    <button class="nav-item" data-tab="settings" onclick="switchTab('settings',this)">
+      <span class="pill-ic"><i class="fa-solid fa-gear"></i></span>
+      <span>Settings</span>
+    </button>
+  </div>
+</nav>
+
+<div class="sheet-backdrop" id="progress-sheet">
+  <div class="bottom-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h3><i class="fa-solid fa-bolt" style="color:var(--md-primary)"></i>Deploying Squad</h3>
+      <span id="prog-timer" style="font:700 12px 'JetBrains Mono',monospace;color:var(--md-subtext)">0:00</span>
+    </div>
+    <p id="prog-stage" style="font-size:13.5px;color:var(--md-subtext);margin-bottom:14px">Initializing guest generator…</p>
+    <div style="height:10px;border-radius:999px;background:var(--md-surface-2);overflow:hidden;margin-bottom:18px">
+      <div id="prog-bar" style="height:100%;width:12%;background:var(--md-primary);border-radius:999px;transition:width .35s ease"></div>
+    </div>
+    <button class="tonal-btn" style="width:100%;height:44px" onclick="closeSheet('progress-sheet')">Hide in Background</button>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="details-sheet" onclick="if(event.target===this)closeSheet('details-sheet')">
+  <div class="bottom-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h3 id="dtl-title"><i class="fa-solid fa-users" style="color:var(--md-primary)"></i>Squad Details</h3>
+      <button class="sheet-close" onclick="closeSheet('details-sheet')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="dtl-body"></div>
+  </div>
+</div>
+
+<div class="snackbar-wrap" id="snackbars"></div>
+
+<script>
+let me = {};
+let allTeams = [];
+let statsCache = {};
+let squadFilter = "all";
+let currentExport = {clanId: "", bots: []};
+let launchPoll = null;
+let launchTimer = null;
+let launchStart = 0;
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+
+function snack(msg, type="info"){
+  const wrap = document.getElementById("snackbars");
+  const el = document.createElement("div");
+  el.className = "snackbar" + (type === "error" ? " error" : "");
+  el.innerHTML = `<i class="fa-solid ${type==='error'?'fa-circle-exclamation':'fa-circle-check'}" style="color:${type==='error'?'#f87171':'#22d3ee'}"></i><span>${esc(msg)}</span>`;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity="0"; setTimeout(()=>el.remove(),220); }, 2800);
+}
+
+function toggleMenu(){ document.getElementById("menu-sheet").classList.toggle("open"); }
+function closeMenu(){ document.getElementById("menu-sheet").classList.remove("open"); }
+document.addEventListener("click", e => {
+  if(!e.target.closest("#menu-sheet") && !e.target.closest("#avatar-btn")) closeMenu();
+});
+
+function closeSheet(id){ document.getElementById(id).classList.remove("open"); }
+
+
+let _brLogo = null, _brReset = false;
+async function loadBrand(){
+  try{
+    const d = await (await fetch("/api/admin/site")).json();
+    const b = d.brand || {};
+    document.getElementById("br-name").value = b.name || "";
+    document.getElementById("br-tag").value = b.tagline || "";
+    document.getElementById("br-color").value = b.accent || "#d9a95b";
+    document.getElementById("br-prev").src = b.logo || "/assets/cyber-logo.jpg";
+    document.getElementById("br-foot").value = b.footer || "";
+    document.getElementById("br-sup").value = b.support_url || "";
+    document.getElementById("br-mt").checked = !!b.maintenance;
+    document.getElementById("br-mtmsg").value = (b.maintenance_msg && b.maintenance) ? b.maintenance_msg : "";
+    _brLogo = null; _brReset = false;
+  }catch(e){}
+}
+function brandPick(inp){
+  const f = inp.files[0]; if(!f) return;
+  const msg = document.getElementById("br-msg");
+  if(f.size > 600*1024){ msg.textContent = "Logo too large (max 600 KB)"; return; }
+  const r = new FileReader();
+  r.onload = () => { _brLogo = r.result; _brReset = false; document.getElementById("br-prev").src = r.result; msg.textContent = ""; };
+  r.readAsDataURL(f);
+}
+function brandResetLogo(){ _brLogo = null; _brReset = true; document.getElementById("br-prev").src = "/assets/cyber-logo.jpg"; }
+async function brandSave(){
+  const msg = document.getElementById("br-msg");
+  const brand = { name: document.getElementById("br-name").value, tagline: document.getElementById("br-tag").value, accent: document.getElementById("br-color").value,
+    footer: document.getElementById("br-foot").value, support_url: document.getElementById("br-sup").value.trim() };
+  const maintenance = { on: document.getElementById("br-mt").checked, message: document.getElementById("br-mtmsg").value };
+  if(_brLogo) brand.logo_data = _brLogo;
+  if(_brReset) brand.reset_logo = true;
+  msg.textContent = "Saving…";
+  try{
+    const r = await fetch("/api/admin/site", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({brand, maintenance})});
+    const d = await r.json();
+    msg.textContent = d.ok ? "Saved ✓ — reloading" : (d.error || "Failed");
+    if(d.ok) setTimeout(() => location.reload(), 600);
+  }catch(e){ msg.textContent = "Network error"; }
+}
+
+function switchTab(name, btn){
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  document.querySelectorAll(".tab-view").forEach(v=>v.classList.remove("active"));
+  const pg = document.getElementById("page-" + name);
+  if(pg) pg.classList.add("active");
+  if(name === "engine") loadEngine();
+  if(name === "history") loadHistory();
+  if(name === "coupons") loadCoupons();
+  if(name === "settings"){ loadMe(); loadBrand(); loadSite(); }
+  window.scrollTo({top:0});
+}
+function setSub(group, sub, btn){
+  document.querySelectorAll('.seg[data-group="'+group+'"] button').forEach(b=>b.classList.remove("on"));
+  if(btn) btn.classList.add("on");
+  document.querySelectorAll('.sub-pane[data-group="'+group+'"]').forEach(p=>p.classList.toggle("active", p.dataset.sub===sub));
+}
+function goSettings(sub){
+  switchTab("settings", document.querySelector('[data-tab=settings]'));
+  setSub("st", sub, document.querySelector('.seg[data-group="st"] button:nth-child('+({brand:1,account:2,site:3}[sub]||1)+')'));
+  closeMenu();
+}
+
+async function loadMe(){
+  try{
+    const r = await fetch("/api/auth/me");
+    const d = await r.json();
+    if(!d.ok){ location.href = "/"; return; }
+    me = d;
+    const em = d.email || d.username || "admin";
+    document.getElementById("avatar-btn").textContent = em[0].toUpperCase();
+    document.getElementById("menu-email").textContent = em;
+    document.getElementById("acc-email").textContent = em;
+  }catch(e){ location.href = "/"; }
+}
+
+async function loadDashboard(){
+  try{
+    const [sr, tr] = await Promise.all([fetch("/api/stats"), fetch("/api/teams")]);
+    if(sr.status === 401 || tr.status === 401){ location.href = "/"; return; }
+    const sd = await sr.json();
+    const td = await tr.json();
+    statsCache = sd;
+    allTeams = (td.ok && Array.isArray(td.teams)) ? td.teams : [];
+
+    document.getElementById("st-online").textContent = Number(sd.total_online || 0);
+    document.getElementById("st-total-bots").textContent = `${Number(sd.total_accounts || 0)} total workers`;
+    document.getElementById("st-matches-live").textContent = Number(sd.total_active_matches || 0);
+    document.getElementById("st-matches-done").textContent = `${Number(sd.total_matches || 0)} completed`;
+    document.getElementById("st-glory").textContent = Number(sd.total_glory || 0).toLocaleString();
+    document.getElementById("st-glory-gain").textContent = `+${Number(sd.real_weekly_gained || 0).toLocaleString()} gained`;
+
+    const uniqueGuilds = new Set(allTeams.map(t => String(t.clan_id || "")).filter(Boolean));
+    document.getElementById("st-guilds").textContent = uniqueGuilds.size;
+    document.getElementById("last-sync-lbl").textContent = "Synced just now";
+
+    document.getElementById("filter-bar").style.display = allTeams.length > 0 ? "flex" : "none";
+    renderSquads();
+  }catch(e){}
+}
+
+function setFilter(mode, btn){
+  squadFilter = mode;
+  document.querySelectorAll("#filter-bar .chip").forEach(c=>c.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderSquads();
+}
+
+function renderSquads(){
+  const box = document.getElementById("squads-container");
+  const q = (document.getElementById("sq-search")?.value || "").trim().toLowerCase();
+
+  const filtered = allTeams.filter(t => {
+    const bots = t.bots_live || [];
+    const am = Number(t.active_matches || 0);
+    const allPaused = bots.length > 0 && bots.every(b => b.is_paused || String(b.status||"").toUpperCase() === "PAUSED");
+    const searching = bots.some(b => String(b.status||"").toUpperCase().includes("SEARCH"));
+    if(squadFilter === "match" && !(am > 0 || bots.some(b => String(b.status||"").toUpperCase().includes("IN_MATCH")))) return false;
+    if(squadFilter === "search" && !searching) return false;
+    if(squadFilter === "paused" && !allPaused) return false;
+    if(q){
+      const hay = `${t.group_id||""} ${t.clan_id||""} ${t.clan_name||""} ${t.region||""} ${bots.map(b=>`${b.nickname||""} ${b.uid||""}`).join(" ")}`.toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if(filtered.length === 0){
+    box.innerHTML = `<div class="empty-state">
+      <div class="ic"><i class="fa-solid fa-satellite-dish"></i></div>
+      <h4>${allTeams.length ? "No Matching Squads" : "No Active Squads Yet"}</h4>
+      <p>${allTeams.length ? "Try switching filter chips above." : "Enter a Guild ID above and tap Launch Guild Squad to begin."}</p>
+    </div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.map(t => {
+    const cid = String(t.clan_id || "");
+    const gid = String(t.group_id || cid);
+    const cInfo = t.clan_info || {};
+    const cName = cInfo.clan_name || t.clan_name || `Guild ${cid}`;
+    const lv = Number(cInfo.level || 1);
+    const reg = String(t.region || "BD").toUpperCase();
+    const curW = Number(cInfo.weekly_glory || 0);
+    const curT = Number(cInfo.total_glory || 0);
+    const gainW = Number(cInfo.weekly_gained || 0);
+    const dispGlory = curW > 0 ? curW : curT;
+    const bots = t.bots_live || [];
+    const allPaused = bots.length > 0 && bots.every(b => b.is_paused || String(b.status||"").toUpperCase() === "PAUSED");
+
+    const botHtml = bots.map(b => {
+      const st = String(b.status || "CONNECTING").toUpperCase();
+      const cls = (b.is_paused || st === "PAUSED") ? "warn" : (st.includes("MATCH") ? "match" : ((st.includes("ERR")||st.includes("OFF")) ? "off" : ""));
+      return `<div class="bot-pill">
+        <div style="min-width:0">
+          <div class="bp-name">${esc(b.nickname)}</div>
+          <div class="bp-uid">UID ${esc(b.uid)} • ${Number(b.clan_glory||0).toLocaleString()} G</div>
+        </div>
+        <span class="bp-st ${cls}">${esc(b.is_paused ? "PAUSED" : st)}</span>
+      </div>`;
+    }).join("");
+
+    return `<article class="squad-card">
+      <div class="sq-head">
+        <div class="sq-brand">
+          <div class="sq-emblem"><img src="/assets/cyber-logo.jpg" alt=""><span class="sq-lv">LV.${lv}</span></div>
+          <div>
+            <div class="sq-name">${esc(cName)}</div>
+            <div class="sq-meta">ID ${esc(cid)} • ${esc(reg)} • Group #${esc(gid)}</div>
+          </div>
+        </div>
+        <div class="sq-glory-pill">
+          <div class="lbl">${curW > 0 ? "Weekly Glory" : "Total Glory"}</div>
+          <div class="val">${dispGlory.toLocaleString()}</div>
+          <div class="gain">+${gainW.toLocaleString()} gained</div>
+        </div>
+      </div>
+
+      <div class="sq-metrics">
+        <div class="sqm"><div class="k">Bots Alive</div><div class="v green">${Number(t.alive_bots||0)} / ${bots.length||4}</div></div>
+        <div class="sqm"><div class="k">Live Matches</div><div class="v cyan">${Number(t.active_matches||0)}</div></div>
+        <div class="sqm"><div class="k">Completed</div><div class="v">${Number(t.matches_played||0)}</div></div>
+        <div class="sqm"><div class="k">Squad Glory</div><div class="v">${Number(t.group_glory||0).toLocaleString()}</div></div>
+      </div>
+
+      <div class="bot-pills">${botHtml}</div>
+
+      <div class="sq-actions">
+        <button class="tonal-btn primary" onclick="syncClan('${esc(cid)}','${esc(reg)}')"><i class="fa-solid fa-arrows-rotate"></i>Sync</button>
+        <button class="tonal-btn" onclick="squadAction('${esc(gid)}','toggle_pause')"><i class="fa-solid ${allPaused?'fa-play':'fa-pause'}"></i>${allPaused?'Resume':'Pause'}</button>
+        <button class="tonal-btn" onclick="squadAction('${esc(gid)}','restart')"><i class="fa-solid fa-rotate"></i>Restart</button>
+        <button class="tonal-btn" onclick="openSquadCredentials('${esc(gid)}','${esc(cid)}')"><i class="fa-solid fa-key"></i>Accounts</button>
+        <button class="tonal-btn danger" onclick="deleteSquad('${esc(gid)}')"><i class="fa-solid fa-trash"></i>Delete</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+async function launchSquad(){
+  const clan = document.getElementById("g-clan").value.trim();
+  const region = document.getElementById("g-region").value;
+  const count = parseInt(document.getElementById("g-count").value, 10) || 4;
+  if(!clan){ snack("Please enter a valid Guild / Clan ID", "error"); return; }
+
+  const btn = document.getElementById("launch-btn");
+  btn.disabled = true;
+  document.getElementById("progress-sheet").classList.add("open");
+  document.getElementById("prog-stage").textContent = `Connecting to ${region} guest registration server…`;
+  document.getElementById("prog-bar").style.width = "14%";
+
+  launchStart = Date.now();
+  clearInterval(launchTimer);
+  launchTimer = setInterval(()=>{
+    const sec = Math.floor((Date.now() - launchStart) / 1000);
+    document.getElementById("prog-timer").textContent = `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`;
+  }, 500);
+
+  try{
+    const r = await fetch("/api/user/start_guild", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({guild_id: clan, count, region})
+    });
+    const d = await r.json();
+    if(!d.ok){
+      snack(d.error || "Launch failed", "error");
+      closeSheet("progress-sheet");
+      btn.disabled = false;
+      return;
+    }
+    snack(`Deploying ${count}-bot squad for Guild ${clan}`);
+
+    clearInterval(launchPoll);
+    launchPoll = setInterval(async ()=>{
+      try{
+        const pr = await fetch("/api/progress");
+        const pd = await pr.json();
+        const meta = pd.create_meta || {};
+        const done = Number(meta.done || 0);
+        const tot = Math.max(1, Number(meta.total || count));
+        document.getElementById("prog-stage").textContent = meta.stage_text || `Generated ${done}/${tot} bots…`;
+        document.getElementById("prog-bar").style.width = `${Math.min(95, Math.max(18, Math.round((done/tot)*90)))}%`;
+        if(!pd.creating && (Date.now() - launchStart) > 1200){
+          clearInterval(launchPoll);
+          clearInterval(launchTimer);
+          document.getElementById("prog-bar").style.width = "100%";
+          document.getElementById("prog-stage").textContent = "Squad active & matchmaking!";
+          btn.disabled = false;
+          loadDashboard();
+          setTimeout(()=>closeSheet("progress-sheet"), 900);
+        }
+      }catch(e){}
+    }, 750);
+  }catch(e){
+    snack("Network error", "error");
+    closeSheet("progress-sheet");
+    btn.disabled = false;
+  }
+}
+
+async function syncClan(cid, reg){
+  try{
+    await fetch(`/api/clan/info?clan_id=${encodeURIComponent(cid)}&region=${encodeURIComponent(reg)}&refresh=1`);
+    snack(`Synced Guild ${cid}`);
+    loadDashboard();
+  }catch(e){ snack("Sync failed", "error"); }
+}
+
+async function squadAction(gid, action){
+  try{
+    const r = await fetch("/api/team/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({group_id: gid, action})
+    });
+    const d = await r.json();
+    if(d.ok){ snack(`Updated squad #${gid}`); loadDashboard(); }
+    else snack(d.error || "Action failed", "error");
+  }catch(e){ snack("Network error", "error"); }
+}
+
+async function deleteSquad(gid){
+  if(!confirm(`Stop and permanently delete squad #${gid}?`)) return;
+  try{
+    const r = await fetch("/api/team/delete", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({group_id: gid})
+    });
+    const d = await r.json();
+    if(d.ok){ snack(`Deleted squad #${gid}`); loadDashboard(); }
+  }catch(e){ snack("Delete failed", "error"); }
+}
+
+async function openSquadCredentials(gid, cid){
+  try{
+    const r = await fetch(`/api/user/squad_info?group_id=${encodeURIComponent(gid)}&clan_id=${encodeURIComponent(cid)}`);
+    const d = await r.json();
+    if(!d.ok){ snack(d.error || "Failed", "error"); return; }
+    currentExport = {clanId: gid || cid, bots: d.bots || []};
+    document.getElementById("dtl-title").innerHTML = `<i class="fa-solid fa-key" style="color:var(--md-primary)"></i>Squad #${esc(gid)} Accounts`;
+    const rows = (d.bots || []).map(b => `
+      <div class="list-row">
+        <div class="lr-left">
+          <div class="lr-ic"><i class="fa-solid fa-robot"></i></div>
+          <div>
+            <div class="lr-title">${esc(b.nickname)} <span style="color:var(--md-subtext);font-size:11.5px">(Lv.${b.level})</span></div>
+            <div class="lr-sub" style="font-family:'JetBrains Mono',monospace">UID: ${esc(b.account_id)} • Auth: ${esc(b.auth_uid)}<br>PW: ${esc(b.password)}</div>
+          </div>
+        </div>
+      </div>`).join("");
+    document.getElementById("dtl-body").innerHTML = rows + `
+      <button class="fab-btn" style="margin-top:12px" onclick="downloadExport()"><i class="fa-solid fa-download"></i><span>Download JSON Credentials</span></button>`;
+    document.getElementById("details-sheet").classList.add("open");
+  }catch(e){ snack("Could not load accounts", "error"); }
+}
+
+function downloadExport(){
+  const blob = new Blob([JSON.stringify(currentExport, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `squad_${currentExport.clanId}.json`;
+  a.click();
+}
+
+async function bulkAction(action){
+  try{
+    const r = await fetch("/api/admin/bulk", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action})
+    });
+    const d = await r.json();
+    if(d.ok){ snack(`Completed: ${action.replace(/_/g," ")}`); loadDashboard(); }
+    else snack(d.error || "Action failed", "error");
+  }catch(e){ snack("Network error", "error"); }
+}
+
+async function loadEngine(){
+  try{
+    const r = await fetch("/api/admin/settings");
+    const d = await r.json();
+    if(!d.ok) return;
+    document.getElementById("eng-conc").value = d.max_concurrent_matches ?? 0;
+    document.getElementById("eng-idle").value = d.match_idle_timeout ?? 22;
+    document.getElementById("eng-search").value = d.match_search_timeout ?? 45;
+    document.getElementById("eng-ttl").value = d.token_cache_ttl ?? 21600;
+  }catch(e){}
+}
+
+async function saveEngine(){
+  const msg = document.getElementById("eng-msg");
+  msg.className = "msg-banner";
+  const payload = {
+    max_concurrent_matches: parseInt(document.getElementById("eng-conc").value || "0", 10),
+    match_idle_timeout: parseFloat(document.getElementById("eng-idle").value || "22"),
+    match_search_timeout: parseFloat(document.getElementById("eng-search").value || "45"),
+    token_cache_ttl: parseInt(document.getElementById("eng-ttl").value || "21600", 10)
+  };
+  try{
+    const r = await fetch("/api/admin/settings", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if(d.ok){
+      msg.className = "msg-banner ok";
+      msg.textContent = "Engine parameters updated live!";
+      snack("Engine settings saved");
+    } else {
+      msg.className = "msg-banner err";
+      msg.textContent = d.error || "Failed";
+    }
+  }catch(e){ snack("Network error", "error"); }
+}
+
+async function addManualBot(){
+  const uid = document.getElementById("man-uid").value.trim();
+  const password = document.getElementById("man-pwd").value.trim();
+  if(!uid || !password){ snack("Enter both Guest UID and Password", "error"); return; }
+  try{
+    const r = await fetch("/api/account/add", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({uid, password})
+    });
+    const d = await r.json();
+    if(d.status === "ok" || d.ok){
+      document.getElementById("man-uid").value = "";
+      document.getElementById("man-pwd").value = "";
+      snack("Bot worker connected!");
+      loadDashboard();
+    } else snack(d.error || "Failed", "error");
+  }catch(e){ snack("Network error", "error"); }
+}
+
+async function loadHistory(){
+  try{
+    const r = await fetch("/api/user/history");
+    const d = await r.json();
+    const box = document.getElementById("history-box");
+    if(!d.ok || !d.history || !d.history.length){
+      box.innerHTML = `<div class="empty-state"><div class="ic"><i class="fa-solid fa-clock-rotate-left"></i></div><h4>No History Yet</h4><p>Deployed guild squads will be listed here.</p></div>`;
+      return;
+    }
+    box.innerHTML = d.history.map(h => `
+      <div class="list-row">
+        <div class="lr-left">
+          <div class="lr-ic"><i class="fa-solid fa-shield-halved"></i></div>
+          <div>
+            <div class="lr-title">Guild ${esc(h.guild_id || h.clan_id)}</div>
+            <div class="lr-sub">${esc(h.region || "BD")} • ${h.at ? new Date(h.at*1000).toLocaleString() : "—"}</div>
+          </div>
+        </div>
+        <span class="lr-badge">${Number(h.count||4)} BOTS</span>
+      </div>`).join("");
+  }catch(e){}
+}
+
+async function updateCredentials(){
+  const new_email = document.getElementById("pw-email").value.trim().toLowerCase();
+  const new_username = document.getElementById("pw-username").value.trim();
+  const old_password = document.getElementById("pw-old").value;
+  const new_password = document.getElementById("pw-new").value;
+  const confirm_pw = document.getElementById("pw-confirm").value;
+  const msg = document.getElementById("pw-msg");
+  msg.className = "msg-banner";
+  if(!old_password){ snack("Enter your current password", "error"); return; }
+  if(!new_email && !new_password && !new_username){ snack("Enter a new username, email or password", "error"); return; }
+  if(new_password && new_password !== confirm_pw){ msg.className = "msg-banner err"; msg.textContent = "New passwords do not match"; return; }
+  try{
+    const r = await fetch("/api/user/change_password", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({old_password, new_password, new_email, new_username})
+    });
+    const d = await r.json();
+    if(d.ok){
+      msg.className = "msg-banner ok";
+      msg.textContent = "Admin credentials updated!";
+      document.getElementById("pw-email").value = "";
+      document.getElementById("pw-username").value = "";
+      document.getElementById("pw-old").value = "";
+      document.getElementById("pw-new").value = "";
+      document.getElementById("pw-confirm").value = "";
+      snack("Credentials saved");
+      loadMe();
+    } else {
+      msg.className = "msg-banner err";
+      msg.textContent = d.error || "Update failed";
+    }
+  }catch(e){ snack("Network error", "error"); }
+}
+
+function manualRefresh(){ loadDashboard(); snack("Dashboard synced"); }
+async function logout(){ await fetch("/api/auth/logout", {method:"POST"}); location.href = "/"; }
+
+setInterval(()=>{
+  if(document.visibilityState === "visible" && document.getElementById("page-home").classList.contains("active")){
+    loadDashboard();
+  }
+}, 3000);
+
+loadMe().then(loadDashboard);
+
+// ---------- Coupons / Users / Site ----------
+async function cpApi(url, body){
+  const r = await fetch(url, body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  return r.json();
+}
+async function loadCoupons(){
+  try{
+    const d = await cpApi("/api/admin/coupons");
+    if(!d.ok) return;
+    document.getElementById("cp-summary").innerText = d.unused + " unused · " + (d.total - d.unused) + " used · " + d.total + " total";
+    const box = document.getElementById("cp-list");
+    box.innerHTML = d.coupons.length ? d.coupons.slice(0,300).map(c => `<div class="cp-row"><div><b>${esc(c.code)}</b><small>${c.credits} credits${c.used_by ? " · used by @" + esc(c.used_by) : ""}</small></div>
+      <div style="display:flex;gap:6px;align-items:center"><span class="cp-pill ${c.used_by?"used":""}">${c.used_by?"USED":"READY"}</span>
+      <button class="cp-mini" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(c.code)}');snack('Copied','success')"><i class="fa-solid fa-copy"></i></button>
+      <button class="cp-mini red" onclick="cpDelete('${esc(c.code)}')"><i class="fa-solid fa-trash"></i></button></div></div>`).join("") : '<div class="cp-row">No coupons yet</div>';
+  }catch(e){}
+  loadCpUsers(); loadSite();
+}
+async function cpGenerate(){
+  const d = await cpApi("/api/admin/coupons/create", {count: +document.getElementById("cp-count").value, credits: +document.getElementById("cp-credits").value});
+  if(!d.ok){ snack(d.error || "Failed", "error"); return; }
+  const nb = document.getElementById("cp-new");
+  nb.style.display = "block"; nb.innerText = d.codes.join("\n"); nb.style.whiteSpace = "pre-line";
+  snack(d.codes.length + " codes created", "success"); loadCoupons();
+}
+async function cpUpload(){
+  const f = document.getElementById("cp-file").files[0], msg = document.getElementById("cp-up-msg");
+  if(!f){ snack("Choose a .txt file first", "error"); return; }
+  const text = await f.text();
+  const d = await cpApi("/api/admin/coupons/upload", {text, credits: +document.getElementById("cp-file-credits").value});
+  msg.className = "msg-banner " + (d.ok ? "ok" : "err");
+  msg.innerText = d.ok ? ("Added " + d.added + " · duplicates " + d.duplicates + " · invalid " + d.invalid) : (d.error || "Failed");
+  if(d.ok){ document.getElementById("cp-file").value = ""; loadCoupons(); }
+}
+async function cpDelete(code){ await cpApi("/api/admin/coupons/delete", {code}); loadCoupons(); }
+async function cpClearUsed(){ if(!confirm("Remove all used coupons from the list?")) return; await cpApi("/api/admin/coupons/delete", {clear_used:true}); loadCoupons(); }
+async function loadCpUsers(){
+  try{
+    const d = await cpApi("/api/admin/users");
+    const box = document.getElementById("cp-users");
+    if(!d.ok) return;
+    box.innerHTML = d.users.length ? d.users.map(u => `<div class="cp-row"><div><b>@${esc(u.username)}</b><small>${esc(u.email||"")} · ${u.guilds} launches</small></div>
+      <div style="display:flex;gap:6px;align-items:center"><span class="cp-pill">${u.credits} cr</span>
+      <button class="cp-mini" onclick="cpAddCredits('${esc(u.username)}')">± Credits</button>
+      <button class="cp-mini" onclick="cpResetPw('${esc(u.username)}')">🔑 Password</button></div></div>`).join("") : '<div class="cp-row">No users yet</div>';
+  }catch(e){}
+}
+async function cpAddCredits(username){
+  const v = prompt("Credits to add for @" + username + " (use a negative number to remove):", "10");
+  if(v === null) return;
+  const d = await cpApi("/api/admin/users/credits", {username, amount: parseInt(v, 10)});
+  snack(d.ok ? ("New balance: " + d.credits) : (d.error || "Failed"), d.ok ? "success" : "error");
+  loadCpUsers();
+}
+async function cpResetPw(username){
+  const v = prompt("New password for @" + username + " (min 8 characters):");
+  if(v === null) return;
+  if(v.length < 8){ snack("Password must be at least 8 characters", "error"); return; }
+  const d = await cpApi("/api/admin/users/password", {username, new_password: v});
+  snack(d.ok ? "Password updated" : (d.error || "Failed"), d.ok ? "success" : "error");
+}
+async function loadSite(){
+  try{
+    const d = await cpApi("/api/admin/site");
+    if(!d.ok) return;
+    document.getElementById("st-contact").value = d.contact_url || "";
+    document.getElementById("st-ntitle").value = (d.notice && d.notice.title) || "";
+    document.getElementById("st-nmsg").value = (d.notice && d.notice.message) || "";
+  }catch(e){}
+}
+async function saveSite(){
+  const title = document.getElementById("st-ntitle").value.trim();
+  const d = await cpApi("/api/admin/site", {contact_url: document.getElementById("st-contact").value.trim(),
+    notice: title ? {title, message: document.getElementById("st-nmsg").value.trim()} : null});
+  const m = document.getElementById("st-msg");
+  m.className = "msg-banner " + (d.ok ? "ok" : "err"); m.innerText = d.ok ? "Saved" : (d.error || "Failed");
+}
+</script>
+</body>
+</html>

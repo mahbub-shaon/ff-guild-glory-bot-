@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+data/
+accounts.json
+token_cache.json
+devices.json
+glory.json
+clan_history.json
+admin_auth.json
+teams/

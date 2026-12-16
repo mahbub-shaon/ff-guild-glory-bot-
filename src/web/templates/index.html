@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c110f">
+<link rel="icon" type="image/jpeg" href="/assets/cyber-logo.jpg">
+<link rel="apple-touch-icon" href="/assets/cyber-logo.jpg">
+<title>CYBER • Live Console</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+:root{
+  --md-bg:#0c110f;
+  --md-surface:#141c18;
+  --md-surface-2:#1b2520;
+  --md-surface-3:#233029;
+  --md-outline:rgba(166,218,191,.14);
+  --md-outline-2:rgba(166,218,191,.28);
+  --md-primary:#22d3ee;
+  --md-on-primary:#082f49;
+  --md-primary-container:#123047;
+  --md-on-primary-container:#a5f3fc;
+  --md-cyan:#38bdf8;
+  --md-amber:#fbbf24;
+  --md-danger:#f87171;
+  --md-text:#e7f2ec;
+  --md-subtext:#9ab0a5;
+  --md-muted:#6c8277;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100vh;background:var(--md-bg);color:var(--md-text)}
+body{
+  padding-bottom:44px;
+  background:
+    radial-gradient(circle at 10% 0%,rgba(34,211,238,.09),transparent 36%),
+    radial-gradient(circle at 90% 15%,rgba(56,189,248,.07),transparent 34%),
+    var(--md-bg);
+}
+button,input,a{font:inherit}
+button{cursor:pointer}
+
+.appbar{
+  position:sticky;top:0;z-index:100;
+  background:rgba(12,17,15,.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--md-outline);
+  padding:max(12px,env(safe-area-inset-top)) 16px 12px;
+}
+.appbar-inner{
+  max-width:1180px;margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.ab-left{display:flex;align-items:center;gap:12px}
+.back-fab{
+  width:40px;height:40px;border-radius:50%;
+  background:var(--md-surface-2);border:1px solid var(--md-outline);
+  color:var(--md-text);display:grid;place-items:center;text-decoration:none;
+}
+.ab-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px}
+.live-chip{
+  font:800 10px 'JetBrains Mono',monospace;padding:3px 9px;border-radius:999px;
+  background:var(--md-primary-container);color:var(--md-on-primary-container);
+  display:inline-flex;align-items:center;gap:6px;
+}
+.live-chip i{width:6px;height:6px;border-radius:50%;background:var(--md-primary);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.ab-sub{font-size:11.5px;color:var(--md-subtext);font-weight:600}
+
+.ab-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill-btn{
+  height:38px;padding:0 15px;border-radius:999px;
+  border:1px solid var(--md-outline);background:var(--md-surface-2);
+  color:var(--md-text);font-size:12.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:7px;text-decoration:none;transition:.16s;
+}
+.pill-btn:hover{border-color:var(--md-outline-2);background:var(--md-surface-3)}
+.pill-btn:active{transform:scale(.97)}
+.pill-btn.primary{background:var(--md-primary);color:var(--md-on-primary);border-color:var(--md-primary)}
+.pill-btn.danger{color:var(--md-danger);border-color:rgba(248,113,113,.3)}
+
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px}
+.qs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.qs-tile{
+  background:var(--md-surface);border:1px solid var(--md-outline);
+  border-radius:24px;padding:16px;
+}
+.qs-tile.accent{background:var(--md-primary-container);border-color:rgba(34,211,238,.3)}
+.qs-lbl{font-size:11px;font-weight:700;color:var(--md-subtext);text-transform:uppercase;letter-spacing:.4px}
+.qs-tile.accent .qs-lbl{color:var(--md-on-primary-container)}
+.qs-val{font:800 24px/1.15 'JetBrains Mono',monospace;color:var(--md-text);margin-top:6px}
+.qs-tile.accent .qs-val{color:#fff}
+.qs-hint{font-size:11.5px;color:var(--md-muted);margin-top:4px;font-weight:600}
+.qs-tile.accent .qs-hint{color:var(--md-on-primary-container)}
+
+.main-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.md-card{
+  background:var(--md-surface);border:1px solid var(--md-outline);
+  border-radius:28px;padding:18px;min-width:0;
+}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--md-outline);
+}
+.card-head h2{font-size:15px;font-weight:800;display:flex;align-items:center;gap:9px}
+.card-head h2 i{color:var(--md-primary)}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{
+  height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--md-outline);
+  background:var(--md-surface-2);color:var(--md-subtext);font-size:11.5px;font-weight:700;
+}
+.chip.active{background:var(--md-primary-container);border-color:var(--md-primary);color:var(--md-on-primary-container)}
+
+.acc-list{display:grid;gap:10px;max-height:640px;overflow-y:auto;padding-right:4px}
+.acc-card{
+  background:var(--md-surface-2);border:1px solid var(--md-outline);
+  border-radius:20px;padding:14px;
+}
+.ac-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ac-name{font-size:14.5px;font-weight:800;color:#fff}
+.ac-sub{font:600 11px 'JetBrains Mono',monospace;color:var(--md-subtext);margin-top:3px}
+.st-badge{
+  font:800 10px 'JetBrains Mono',monospace;padding:4px 10px;border-radius:999px;
+  background:rgba(34,211,238,.14);color:var(--md-primary);white-space:nowrap;
+}
+.st-badge.match{background:rgba(56,189,248,.16);color:var(--md-cyan)}
+.st-badge.warn{background:rgba(251,191,36,.16);color:var(--md-amber)}
+.st-badge.off{background:rgba(248,113,113,.16);color:var(--md-danger)}
+
+.ac-stats{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0;font-size:11.5px;color:var(--md-subtext)}
+.ac-stats b{color:var(--md-text);font-family:'JetBrains Mono',monospace}
+.ac-acts{display:flex;gap:7px;flex-wrap:wrap}
+.sm-btn{
+  height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--md-outline);
+  background:var(--md-surface);color:var(--md-text);font-size:11.5px;font-weight:700;
+}
+.sm-btn:hover{background:var(--md-surface-3)}
+.sm-btn.danger{color:var(--md-danger);border-color:rgba(248,113,113,.26)}
+
+.logs-box{
+  display:grid;gap:6px;max-height:640px;overflow-y:auto;
+  background:#090d0b;border:1px solid var(--md-outline);border-radius:20px;padding:12px;
+}
+.log-row{
+  display:grid;grid-template-columns:64px 1fr;gap:8px;
+  font:11.5px/1.45 'JetBrains Mono',monospace;padding:6px 8px;border-radius:10px;
+  background:rgba(255,255,255,.02);
+}
+.log-row .t{color:var(--md-muted)}
+.log-row.error .m{color:var(--md-danger)}
+.log-row.warning .m{color:var(--md-amber)}
+.log-row.success .m{color:var(--md-primary)}
+.log-row.info .m{color:var(--md-text)}
+
+.empty{text-align:center;padding:32px 14px;color:var(--md-subtext);font-size:13px}
+
+@media(max-width:860px){
+  .qs-grid{grid-template-columns:repeat(2,1fr)}
+  .main-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="appbar-inner">
+    <div class="ab-left">
+      <a href="/dashboard" class="back-fab" title="Back to Dashboard"><i class="fa-solid fa-arrow-left"></i></a>
+      <img src="/assets/cyber-logo.jpg" alt="CYBER" style="width:40px;height:40px;border-radius:13px;border:1.5px solid rgba(34,211,238,.32);object-fit:cover">
+      <div>
+        <div class="ab-title">Live Telemetry Console <span class="live-chip"><i></i>OB55</span></div>
+        <div class="ab-sub" id="uptime-lbl">Streaming worker states &amp; UDP match logs</div>
+      </div>
+    </div>
+    <div class="ab-actions">
+      <button class="pill-btn" id="pause-all-btn" onclick="togglePauseAll()"><i class="fa-solid fa-pause"></i><span>Pause All</span></button>
+      <button class="pill-btn danger" onclick="clearLogs()"><i class="fa-solid fa-broom"></i><span>Clear Logs</span></button>
+      <a href="/dashboard" class="pill-btn primary"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="qs-grid">
+    <div class="qs-tile accent">
+      <div class="qs-lbl">Online Workers</div>
+      <div class="qs-val" id="c-online">0 / 0</div>
+      <div class="qs-hint">Active guest accounts</div>
+    </div>
+    <div class="qs-tile">
+      <div class="qs-lbl">Active UDP Matches</div>
+      <div class="qs-val" id="c-active">0</div>
+      <div class="qs-hint" id="c-rate">0 matches / hr</div>
+    </div>
+    <div class="qs-tile">
+      <div class="qs-lbl">Completed Matches</div>
+      <div class="qs-val" id="c-done">0</div>
+      <div class="qs-hint" id="c-started">0 started</div>
+    </div>
+    <div class="qs-tile">
+      <div class="qs-lbl">Total Glory</div>
+      <div class="qs-val" id="c-glory">0</div>
+      <div class="qs-hint" id="c-gain">+0 weekly gained</div>
+    </div>
+  </section>
+
+  <section class="main-grid">
+    <div class="md-card">
+      <div class="card-head">
+        <h2><i class="fa-solid fa-robot"></i>Bot Account Workers</h2>
+        <div class="chips" id="acc-chips">
+          <button class="chip active" onclick="setAccFilter('all',this)">All</button>
+          <button class="chip" onclick="setAccFilter('match',this)">In Match</button>
+          <button class="chip" onclick="setAccFilter('online',this)">Online</button>
+          <button class="chip" onclick="setAccFilter('paused',this)">Paused</button>
+        </div>
+      </div>
+      <div class="acc-list" id="acc-list">
+        <div class="empty">Waiting for bot workers…</div>
+      </div>
+    </div>
+
+    <div class="md-card">
+      <div class="card-head">
+        <h2><i class="fa-solid fa-terminal"></i>Real-Time Engine Logs</h2>
+        <div class="chips" id="log-chips">
+          <button class="chip active" onclick="setLogFilter('all',this)">All</button>
+          <button class="chip" onclick="setLogFilter('match',this)">Match</button>
+          <button class="chip" onclick="setLogFilter('error',this)">Errors</button>
+        </div>
+      </div>
+      <div class="logs-box" id="logs-box">
+        <div class="empty">No logs recorded yet.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+let accounts = [];
+let logs = [];
+let accFilter = "all";
+let logFilter = "all";
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+
+function fmtUptime(sec){
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  return `${h}h ${m}m ${s}s`;
+}
+
+function setAccFilter(f, btn){
+  accFilter = f;
+  document.querySelectorAll("#acc-chips .chip").forEach(c=>c.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderAccounts();
+}
+
+function setLogFilter(f, btn){
+  logFilter = f;
+  document.querySelectorAll("#log-chips .chip").forEach(c=>c.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderLogs();
+}
+
+async function pollConsole(){
+  try{
+    const r = await fetch("/api/stats");
+    if(r.status === 401){ location.href = "/"; return; }
+    const d = await r.json();
+    accounts = d.accounts || [];
+    logs = d.logs || [];
+
+    document.getElementById("c-online").textContent = `${Number(d.total_online||0)} / ${Number(d.total_accounts||0)}`;
+    document.getElementById("c-active").textContent = Number(d.total_active_matches||0);
+    document.getElementById("c-rate").textContent = `${Number(d.matches_per_hour||0)} matches / hr`;
+    document.getElementById("c-done").textContent = Number(d.total_matches||0);
+    document.getElementById("c-started").textContent = `${Number(d.total_matches_started||0)} started`;
+    document.getElementById("c-glory").textContent = Number(d.total_glory||0).toLocaleString();
+    document.getElementById("c-gain").textContent = `+${Number(d.real_weekly_gained||0).toLocaleString()} weekly gained`;
+    document.getElementById("uptime-lbl").textContent = `Uptime: ${fmtUptime(Number(d.uptime||0))}`;
+
+    const allPaused = accounts.length > 0 && accounts.every(a => a.is_paused);
+    document.getElementById("pause-all-btn").innerHTML = allPaused
+      ? '<i class="fa-solid fa-play"></i><span>Resume All</span>'
+      : '<i class="fa-solid fa-pause"></i><span>Pause All</span>';
+
+    renderAccounts();
+    renderLogs();
+  }catch(e){}
+}
+
+function renderAccounts(){
+  const box = document.getElementById("acc-list");
+  const list = accounts.filter(a => {
+    const st = String(a.status||"").toUpperCase();
+    if(accFilter === "match") return Number(a.active_matches||0) > 0 || st.includes("MATCH");
+    if(accFilter === "online") return !a.is_paused && !st.includes("OFF");
+    if(accFilter === "paused") return Boolean(a.is_paused) || st === "PAUSED";
+    return true;
+  });
+
+  if(!list.length){
+    box.innerHTML = `<div class="empty">${accounts.length ? "No workers match this filter." : "No active bot workers yet."}</div>`;
+    return;
+  }
+
+  box.innerHTML = list.map(a => {
+    const st = String(a.is_paused ? "PAUSED" : (a.status || "CONNECTING")).toUpperCase();
+    const cls = a.is_paused ? "warn" : (st.includes("MATCH") ? "match" : ((st.includes("ERR")||st.includes("OFF")) ? "off" : ""));
+    const uid = esc(a.uid || "");
+    const authUid = esc(a.auth_uid || a.uid || "");
+    return `<div class="acc-card">
+      <div class="ac-top">
+        <div>
+          <div class="ac-name">${esc(a.nickname || "Bot")}</div>
+          <div class="ac-sub">UID ${uid} • Clan ${esc(a.clan_id || "—")} • ${esc(a.region || "BD")}</div>
+        </div>
+        <span class="st-badge ${cls}">${esc(st)}</span>
+      </div>
+      <div class="ac-stats">
+        <span>Level: <b>${Number(a.level||2)}</b></span>
+        <span>Glory: <b>${Number(a.clan_glory||0).toLocaleString()}</b></span>
+        <span>Active: <b>${Number(a.active_matches||0)}</b></span>
+        <span>Played: <b>${Number(a.matches_played||a.matches||0)}</b></span>
+      </div>
+      <div class="ac-acts">
+        <button class="sm-btn" onclick="botAct('/api/account/pause',{uid:'${authUid}'})">${a.is_paused ? "Resume" : "Pause"}</button>
+        <button class="sm-btn" onclick="botAct('/api/account/restart',{uid:'${authUid}'})">Restart</button>
+        <button class="sm-btn" onclick="botAct('/api/account/refresh',{uid:'${uid}'})">Sync</button>
+        <button class="sm-btn danger" onclick="if(confirm('Remove bot worker ${uid}?'))botAct('/api/account/delete',{uid:'${uid}',auth_uid:'${authUid}'})">Remove</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderLogs(){
+  const box = document.getElementById("logs-box");
+  const list = logs.slice().reverse().filter(l => {
+    const msg = String(l.msg || l.message || "").toLowerCase();
+    const lvl = String(l.level || "info").toLowerCase();
+    if(logFilter === "error") return lvl === "error" || lvl === "warning" || msg.includes("err");
+    if(logFilter === "match") return msg.includes("match") || msg.includes("glory") || msg.includes("udp");
+    return true;
+  });
+
+  if(!list.length){
+    box.innerHTML = `<div class="empty">No matching log entries.</div>`;
+    return;
+  }
+
+  box.innerHTML = list.slice(0, 120).map(l => {
+    const lvl = esc(String(l.level || "info").toLowerCase());
+    const tm = esc(l.time || "");
+    const msg = esc(l.msg || l.message || "");
+    return `<div class="log-row ${lvl}"><span class="t">${tm}</span><span class="m">${msg}</span></div>`;
+  }).join("");
+}
+
+async function botAct(url, body){
+  try{
+    await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    pollConsole();
+  }catch(e){}
+}
+
+async function togglePauseAll(){
+  await botAct("/api/account/pause_all", {});
+}
+
+async function clearLogs(){
+  await botAct("/api/logs/clear", {});
+}
+
+setInterval(()=>{ if(document.visibilityState === "visible") pollConsole(); }, 2500);
+pollConsole();
+</script>
+</body>
+</html>
