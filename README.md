@@ -486,6 +486,27 @@ python app.py
 | Data disappears after deploy | Enable a persistent disk/volume mounted at the app's `data/` folder. |
 | `protobuf` version errors | `pip install --upgrade "protobuf>=7.35.1" "protobuf-decoder>=0.2.0"` inside the venv. |
 
+### Game updates & version fallback
+
+`version.ggwhitehawk.com` (the version endpoint) can report a new OB release **before** the
+`loginbp` host accepts it. Example: after the OB56 rollout `ver.php` returned
+`OB56 / 1.135.3`, but `MajorRegister` answered `HTTP 500` until the request was sent with
+`OB55 / 1.134.21`.
+
+The generator now handles this automatically:
+
+1. it probes the version returned by `ver.php` first;
+2. if `MajorRegister` fails, it retries with the bundled last-known-good version
+   (`Config.RELEASE_VER` / `Config.GAME_VERSION`);
+3. the pair that succeeds is cached in `_PREFERRED_VERSION` and used for the next accounts,
+   so only the first account after a bad `ver.php` update pays the extra probe;
+4. `guest:register` uses both the classic `api/v2/oauth/guest/token:grant` endpoint and the
+   newer form-encoded `oauth/guest/token/grant` endpoint as a fallback, with updated
+   GarenaMSDK client agents (app 2.129–2.132).
+
+A fallback event is reported in the panel log as
+`[VERSION] Login host rejected OB56/1.135.3; using OB55/1.134.21`.
+
 ---
 
 ## Project Description & Keywords

@@ -55,6 +55,7 @@ class Config:
 
     URL_GUEST_REGISTER = "https://100067.connect.garena.com/api/v2/oauth/guest:register"
     URL_TOKEN_GRANT = "https://100067.connect.garena.com/api/v2/oauth/guest/token:grant"
+    URL_TOKEN_GRANT_ALT = "https://100067.connect.garena.com/oauth/guest/token/grant"
     URL_MAJOR_LOGIN = "https://loginbp.ppmainecoonghj.com/MajorLogin"
     URL_MAJOR_REGISTER = "https://loginbp.ppmainecoonghj.com/MajorRegister"
     URL_NEWBIE_CHOICE = "https://loginbp.ppmainecoonghj.com/ChooseNewbieChoice"
@@ -100,6 +101,10 @@ DEVICES = [
 ]
 
 USER_AGENTS = [
+    "GarenaMSDK/4.0.42(KB2003 ;Android 13;en;HK;app 2.130.1 2019118332;)",
+    "GarenaMSDK/4.0.42(SM-G998B ;Android 14;en;IN;app 2.131.0 2019118527;)",
+    "GarenaMSDK/4.0.42(CPH2095 ;Android 12;en;ID;app 2.129.1 2019118142;)",
+    "GarenaMSDK/4.0.42(Redmi 2404ARN45A ;Android 13;en;IN;app 2.132.0 2019118721;)",
     "GarenaMSDK/4.0.44(Redmi Note 12 Pro;Android 13;bn;BD;app 1.134.21 2019121229;)",
     "GarenaMSDK/4.0.44(Samsung SM-M135F;Android 13;bn;BD;app 1.134.21 2019121229;)",
     "GarenaMSDK/4.0.44(Realme RMX3630;Android 12;bn;BD;app 1.134.21 2019121229;)",
@@ -130,6 +135,25 @@ _REG_LOCK = threading.Lock()
 _LAST_REG_AT = 0.0
 _REG_MIN_GAP = 1.6
 _REG_COOLDOWN_UNTIL = 0.0
+
+# Version config (ver.php) can be ahead of the login host right after a game update
+# (e.g. ver.php reports OB56 while MajorRegister still only accepts OB55).  We probe the
+# fetched version first, then fall back to the bundled last-known-good version and remember
+# whichever pair actually succeeded so later accounts skip the failing probe.
+_PREFERRED_VERSION: Optional[Tuple[str, str]] = None
+
+
+def _version_candidates(release_v: str, game_version: str) -> List[Tuple[str, str]]:
+    cands: List[Tuple[str, str]] = []
+    if _PREFERRED_VERSION:
+        cands.append(_PREFERRED_VERSION)
+    cands.append((str(release_v), str(game_version)))
+    cands.append((Config.RELEASE_VER, Config.GAME_VERSION))
+    uniq: List[Tuple[str, str]] = []
+    for c in cands:
+        if c not in uniq:
+            uniq.append(c)
+    return uniq
 
 
 def now_str() -> str:
@@ -505,7 +529,6 @@ class GarenaClient:
         return None
 
     def grant_token(self, uid: int, password: str, gop_url: str, app_version: str, retries: int = 3) -> Optional[Dict[str, Any]]:
-        url = Config.URL_TOKEN_GRANT
         body = {
             "uid": uid,
             "password": password,
@@ -514,6 +537,13 @@ class GarenaClient:
             "client_type": 2,
             "response_type": "token",
         }
+
+        def _parse(rj: Any) -> Optional[Dict[str, Any]]:
+            data = rj.get("data") if isinstance(rj.get("data"), dict) else rj
+            if isinstance(data, dict) and data.get("open_id") and data.get("access_token"):
+                return data
+            return None
+
         for att in range(retries):
             headers = {
                 "Host": "100067.connect.garena.com",
@@ -524,13 +554,12 @@ class GarenaClient:
                 "User-Agent": random.choice(USER_AGENTS),
             }
             try:
-                resp = self.session.post(url, headers=headers, json=body, verify=False, timeout=10)
+                resp = self.session.post(Config.URL_TOKEN_GRANT, headers=headers, json=body, verify=False, timeout=10)
                 if resp.status_code == 200:
-                    rj = resp.json()
-                    data = rj.get("data", {})
-                    if "open_id" in data and "access_token" in data:
+                    data = _parse(resp.json())
+                    if data:
                         return data
-                    self.last_error = f"token:grant bad body: {rj}"
+                    self.last_error = f"token:grant bad body: {resp.text[:120]}"
                 elif resp.status_code == 429:
                     time.sleep(3.0 * (att + 1))
                     continue
@@ -538,6 +567,39 @@ class GarenaClient:
                     self.last_error = f"token:grant HTTP {resp.status_code}: {resp.text[:120]}"
             except Exception as e:
                 self.last_error = f"token:grant err: {e}"
+            time.sleep(0.3 * (att + 1))
+
+        # Newer builds expose oauth/guest/token/grant and expect form-encoded data
+        # (flow taken from the FJ guest generator).  Kept as a fallback so both
+        # endpoint generations keep working.
+        for att in range(max(1, retries - 1)):
+            headers = {
+                "Host": "100067.connect.garena.com",
+                "Accept": "application/json",
+                "Accept-Encoding": "gzip",
+                "Connection": "Keep-Alive",
+                "User-Agent": random.choice(USER_AGENTS),
+            }
+            try:
+                resp = self.session.post(
+                    Config.URL_TOKEN_GRANT_ALT,
+                    headers=headers,
+                    data={k: str(v) for k, v in body.items()},
+                    verify=False,
+                    timeout=15,
+                )
+                if resp.status_code == 200:
+                    data = _parse(resp.json())
+                    if data:
+                        return data
+                    self.last_error = f"token:grant(alt) bad body: {resp.text[:120]}"
+                elif resp.status_code == 429:
+                    time.sleep(3.0 * (att + 1))
+                    continue
+                else:
+                    self.last_error = f"token:grant(alt) HTTP {resp.status_code}: {resp.text[:120]}"
+            except Exception as e:
+                self.last_error = f"token:grant(alt) err: {e}"
             time.sleep(0.3 * (att + 1))
         return None
 
@@ -768,6 +830,7 @@ class AccountGenerator:
         Creates one Free Fire Guest account.
         Defaults to Active mode (active_mode=True) for full OB55 in-game initialization.
         """
+        global _PREFERRED_VERSION
         api = GarenaClient(session)
 
         def _gd(rj, k):
@@ -823,7 +886,16 @@ class AccountGenerator:
                 )
 
                 nick = generate_random_name(prefix)
-                mreg_nick = api.major_register(release_v, access_token, open_id, nick, game_version, login_url, lang, prefix=prefix)
+                mreg_nick = None
+                for _rv, _gv in _version_candidates(release_v, game_version):
+                    mreg_nick = api.major_register(_rv, access_token, open_id, nick, _gv, login_url, lang, prefix=prefix)
+                    if mreg_nick:
+                        if (str(_rv), str(_gv)) != (str(release_v), str(game_version)):
+                            if callback:
+                                callback(f"[VERSION] Login host rejected {release_v}/{game_version}; using {_rv}/{_gv}")
+                        release_v, game_version = str(_rv), str(_gv)
+                        _PREFERRED_VERSION = (release_v, game_version)
+                        break
                 if not mreg_nick:
                     if callback and api.last_error:
                         callback(f"[WARN] {api.last_error}")
