@@ -6,6 +6,7 @@ Default: 4 accounts, CYBER prefix, Non-Active mode.
 
 import hmac
 import hashlib
+import base64
 import re
 import requests
 import string
@@ -47,9 +48,9 @@ class Config:
 
     CLIENT_SECRET = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
     APP_ID = 100067
-    RELEASE_VER = "OB55"
-    GAME_VERSION = "1.134.21"
-    GAME_VERSION_CODE = "2019121229"
+    RELEASE_VER = "OB56"
+    GAME_VERSION = "1.135.3"
+    GAME_VERSION_CODE = "2019121492"
     GA_SV = "1794926872"
     UNITY_VERSION = "2018.4.12f1"
 
@@ -70,6 +71,29 @@ class Config:
     BRAND = "CYBER"
     PASSWORD_PREFIX = "CYBER"
     NICK_PREFIX = "CYBER"
+
+
+# Release-specific HTTP payload crypto and client version metadata.
+RELEASE_PROFILES = {
+    "OB55": {
+        "key": bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56]),
+        "iv": bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37]),
+        "client_version_code": "2019121229",
+        "client_version": "1.132.21",
+    },
+    "OB56": {
+        "key": b"4>!?DMF*4U+:T$.4",
+        "iv": b"tru1*eN!tIC.b}j~",
+        "client_version_code": "2019121492",
+        "client_version": "1.135.3",
+    },
+}
+
+
+def get_release_profile(release_version: Optional[str] = None) -> Tuple[str, bytes, bytes, str, str]:
+    rel = str(release_version or Config.RELEASE_VER or "OB55").upper()
+    prof = RELEASE_PROFILES.get(rel) or RELEASE_PROFILES["OB55"]
+    return rel, prof["key"], prof["iv"], prof["client_version_code"], prof["client_version"]
 
 
 REGIONAL_IPS = {
@@ -149,6 +173,8 @@ def _version_candidates(release_v: str, game_version: str) -> List[Tuple[str, st
         cands.append(_PREFERRED_VERSION)
     cands.append((str(release_v), str(game_version)))
     cands.append((Config.RELEASE_VER, Config.GAME_VERSION))
+    cands.append(("OB56", RELEASE_PROFILES["OB56"]["client_version"]))
+    cands.append(("OB55", RELEASE_PROFILES["OB55"]["client_version"]))
     uniq: List[Tuple[str, str]] = []
     for c in cands:
         if c not in uniq:
@@ -335,14 +361,14 @@ def fetch_version_config(region: str = "BD", session: Optional[requests.Session]
         f"&lang={lang}&device=android&channel=android&appstore=googleplay"
         f"&region={reg}&whitelist_version=1.3.0&whitelist_sp_version=1.0.0"
     )
-    res = ("OB55", "1.134.21", "https://loginbp.ppmainecoonghj.com/", "https://ffmconnect.ppmainecoonghj.com", app_version)
+    res = ("OB56", "1.135.3", "https://loginbp.ppmainecoonghj.com/", "https://ffmconnect.ppmainecoonghj.com", app_version)
     try:
         r = s.get(url, timeout=5, verify=False)
         if r.status_code == 200:
             j = r.json()
             server_url = j.get("server_url") or "https://loginbp.ppmainecoonghj.com/"
-            remote_version = j.get("remote_version") or "1.134.21"
-            latest_release = j.get("latest_release_version") or "OB55"
+            remote_version = j.get("remote_version") or "1.135.3"
+            latest_release = j.get("latest_release_version") or "OB56"
             gops = [u.strip() for u in j.get("gop_url", "").split(";") if u.strip()]
             gop_1 = gops[0] if gops else "https://ffmconnect.ppmainecoonghj.com"
             if j.get("vercfg_sign"):
@@ -391,12 +417,16 @@ _REAL_CLIENT_PROFILE = {
 def build_login_and_data_payloads(
     access_token: str, open_id: str, platform: Any, game_version: str,
     lang_code: str = "en", region: str = "BD", client_ip: Optional[str] = None,
-    device_id: Optional[str] = None, device_profile: Optional[Dict[str, Any]] = None
+    device_id: Optional[str] = None, device_profile: Optional[Dict[str, Any]] = None,
+    release_version: Optional[str] = None
 ) -> Tuple[bytes, bytes]:
     device_id = device_id or f"Google|{uuid.uuid4()}"
     plat_str = str(platform)
     plat_int = int(platform) if str(platform).isdigit() else 4
     now_str_val = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    _rel, _aes_key, _aes_iv, _version_code, _default_cv = get_release_profile(release_version)
+    if not game_version:
+        game_version = _default_cv
 
     reg_upper = region.upper()
     if not client_ip or client_ip == "direct":
@@ -433,7 +463,7 @@ def build_login_and_data_payloads(
         78:  3,
         79:  2,
         81:  "64",
-        83:  "2019121229",
+        83:  str(_version_code),
         85:  3,
         86:  "OpenGLES2",
         87:  4095,
@@ -452,10 +482,10 @@ def build_login_and_data_payloads(
     get_login_data[99] = "0"
     get_login_data[103] = 1
 
-    cipher1 = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+    cipher1 = AES.new(_aes_key, AES.MODE_CBC, _aes_iv)
     enc_ml = cipher1.encrypt(pad(create_proto(major_login), AES.block_size))
 
-    cipher2 = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+    cipher2 = AES.new(_aes_key, AES.MODE_CBC, _aes_iv)
     enc_ld = cipher2.encrypt(pad(create_proto(get_login_data), AES.block_size))
 
     return enc_ml, enc_ld
@@ -631,7 +661,8 @@ class GarenaClient:
                 22: FIELD_22,
             }
             proto = create_proto(fields)
-            cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+            _rel, _aes_key, _aes_iv, _code, _cv = get_release_profile(release_v)
+            cipher = AES.new(_aes_key, AES.MODE_CBC, _aes_iv)
             payload = cipher.encrypt(pad(proto, AES.block_size))
             hdrs = {
                 "Host": host_hdr,
@@ -718,7 +749,8 @@ class GarenaClient:
         region_code = region.upper()
         url = f"{login_url.rstrip('/')}/ChooseRegion"
         proto = create_proto({1: region_code})
-        cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+        _rel, _aes_key, _aes_iv, _code, _cv = get_release_profile(release_version)
+        cipher = AES.new(_aes_key, AES.MODE_CBC, _aes_iv)
         payload = cipher.encrypt(pad(proto, AES.block_size))
         hdrs = {
             "Accept-Encoding": "gzip",
@@ -740,7 +772,8 @@ class GarenaClient:
     def choose_newbie_choice(self, access_token: str, jwt_token: str, login_url: str, release_version: str) -> bool:
         auth_token = jwt_token or access_token
         proto = create_proto({1: 1, 2: 1, 3: 1})
-        cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
+        _rel, _aes_key, _aes_iv, _code, _cv = get_release_profile(release_version)
+        cipher = AES.new(_aes_key, AES.MODE_CBC, _aes_iv)
         payload = cipher.encrypt(pad(proto, AES.block_size))
         url = f"{login_url.rstrip('/')}/ChooseNewbieChoice"
         hdrs = {
@@ -885,7 +918,8 @@ class AccountGenerator:
                 _save_device_entry(open_id, device_id, client_ip, dev_tuple=dev_tuple)
 
                 major_payload, login_payload = build_login_and_data_payloads(
-                    access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
+                    access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof,
+                    release_version=release_v
                 )
 
                 nick = generate_random_name(prefix)
@@ -908,7 +942,8 @@ class AccountGenerator:
                 res_json = None
                 for _login_att in range(3):
                     mp, lp = build_login_and_data_payloads(
-                        access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
+                        access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof,
+                        release_version=release_v
                     )
                     res_json = api.major_login(mp, login_url, release_v)
                     if res_json and (("8" in res_json) or (8 in res_json)):
@@ -929,11 +964,24 @@ class AccountGenerator:
                 if not jwt_token:
                     continue
 
+                actual_rel, actual_cv, actual_code = str(release_v), str(game_version), get_release_profile(release_v)[3]
+                try:
+                    _jp = jwt_token.split(".")[1]
+                    _jp += "=" * (-len(_jp) % 4)
+                    _jc = json.loads(base64.urlsafe_b64decode(_jp))
+                    actual_rel = str(_jc.get("release_version") or actual_rel)
+                    actual_cv = str(_jc.get("client_version") or actual_cv)
+                    actual_code = str(_jc.get("client_version_code") or actual_code)
+                except Exception:
+                    pass
+                release_v, game_version = actual_rel, actual_cv
+
                 if not server_url_raw:
                     api.choose_region(region, jwt_token, login_url, release_v)
                     for _login_att2 in range(3):
                         mp2, lp2 = build_login_and_data_payloads(
-                            access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof
+                            access_token, open_id, platform, game_version, lang, region, client_ip, device_id=device_id, device_profile=dev_prof,
+                            release_version=release_v
                         )
                         res_json2 = api.major_login(mp2, login_url, release_v)
                         if res_json2 and (("10" in res_json2) or (10 in res_json2)):
@@ -1031,6 +1079,9 @@ class AccountGenerator:
                         "activation": True,
                         "activated": True,
                         "status": "ACTIVE",
+                        "release_version": str(release_v),
+                        "client_version": str(game_version),
+                        "client_version_code": str(actual_code),
                         "password_source": "custom" if custom_password else "generated",
                         "level": level,
                         "exp": exp,
@@ -1056,6 +1107,9 @@ class AccountGenerator:
                         "activation": False,
                         "activated": False,
                         "status": "NON-ACTIVE",
+                        "release_version": str(release_v),
+                        "client_version": str(game_version),
+                        "client_version_code": str(actual_code),
                         "password_source": "custom" if custom_password else "generated",
                         "level": 1,
                         "exp": 0,

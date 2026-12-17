@@ -516,6 +516,44 @@ def optimize_udp_socket(sock):
 headers = {'User-Agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)', 'Accept': '*/*', 'Accept-Encoding': 'deflate, gzip', 'Content-Type': 'application/x-www-form-urlencoded', 'X-Unity-Version': '2018.4.12f1', 'X-GA-SV': '1791861029', 'X-GA': 'v1 1', 'ReleaseVersion': 'OB55'}
 AES_KEY = b'Yg&tc%DEuh6%Zc^8'
 AES_IV = b'6oyZDr22E3ychjM%'
+RELEASE_AES = {
+    'OB55': (AES_KEY, AES_IV),
+    'OB56': (b'4>!?DMF*4U+:T$.4', b'tru1*eN!tIC.b}j~'),
+}
+RELEASE_VERSION_CODES = {'OB55': '2019121229', 'OB56': '2019121492'}
+RELEASE_CLIENT_VERSIONS = {'OB55': '1.132.21', 'OB56': '1.135.3'}
+_HTTP_REL_OVERRIDE: Dict[str, str] = {}
+
+def _jwt_claims(jwt_token: Optional[str]) -> Dict[str, Any]:
+    try:
+        p = str(jwt_token or '').split('.')[1]
+        p += '=' * (-len(p) % 4)
+        d = json.loads(base64.urlsafe_b64decode(p))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def _jwt_release_version(jwt_token: Optional[str], default: Optional[str] = None) -> Optional[str]:
+    rel = str(_jwt_claims(jwt_token).get('release_version') or '').strip().upper()
+    if rel:
+        return rel
+    return default
+
+def _release_crypto(release_version: Optional[str]) -> Tuple[bytes, bytes]:
+    rel = str(release_version or '').strip().upper()
+    return RELEASE_AES.get(rel, (AES_KEY, AES_IV))
+
+def _release_client_version_code(release_version: Optional[str], default: str = '2019121492') -> str:
+    return RELEASE_VERSION_CODES.get(str(release_version or '').strip().upper(), default)
+
+def _http_rel_candidates(release_version: Optional[str], host: str = 'default') -> List[str]:
+    out: List[str] = []
+    pref = _HTTP_REL_OVERRIDE.get(host)
+    first = str(release_version or '').strip().upper()
+    for rv in (pref, first, 'OB56', 'OB55'):
+        if rv and rv not in out:
+            out.append(rv)
+    return out
 CRC7_TABLE = bytes([0, 9, 18, 27, 36, 45, 54, 63, 72, 65, 90, 83, 108, 101, 126, 119, 25, 16, 11, 2, 61, 52, 47, 38, 81, 88, 67, 74, 117, 124, 103, 110, 50, 59, 32, 41, 22, 31, 4, 13, 122, 115, 104, 97, 94, 87, 76, 69, 43, 34, 57, 48, 15, 6, 29, 20, 99, 106, 113, 120, 71, 78, 85, 92, 100, 109, 118, 127, 64, 73, 82, 91, 44, 37, 62, 55, 8, 1, 26, 19, 125, 116, 111, 102, 89, 80, 75, 66, 53, 60, 39, 46, 17, 24, 3, 10, 86, 95, 68, 77, 114, 123, 96, 105, 30, 23, 12, 5, 58, 51, 40, 33, 79, 70, 93, 84, 107, 98, 121, 112, 7, 14, 21, 28, 35, 42, 49, 56, 65, 72, 83, 90, 101, 108, 119, 126, 9, 0, 27, 18, 45, 36, 63, 54, 88, 81, 74, 67, 124, 117, 110, 103, 16, 25, 2, 11, 52, 61, 38, 47, 115, 122, 97, 104, 87, 94, 69, 76, 59, 50, 41, 32, 31, 22, 13, 4, 106, 99, 120, 113, 78, 71, 92, 85, 34, 43, 48, 57, 6, 15, 20, 29, 37, 44, 55, 62, 1, 8, 19, 26, 109, 100, 127, 118, 73, 64, 91, 82, 60, 53, 46, 39, 24, 17, 10, 3, 116, 125, 102, 111, 80, 89, 66, 75, 23, 30, 5, 12, 51, 58, 33, 40, 95, 86, 77, 68, 123, 114, 105, 96, 14, 7, 28, 21, 42, 35, 56, 49, 70, 79, 84, 93, 98, 107, 112, 121])
 _DELTA = 2654435769
 _ROUNDS = 16
@@ -780,7 +818,7 @@ def cache_get(uid):
                         if str(a.get('uid')) == str(uid):
                             jwt = a.get('jwt_token') or a.get('token')
                             if jwt:
-                                e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'CYBER_{str(uid)[-4:]}', 'region': a.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
+                                e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'CYBER_{str(uid)[-4:]}', 'region': a.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': str(a.get('release_version') or _jwt_release_version(jwt) or 'OB55'), 'client_version': str(a.get('client_version') or _jwt_claims(jwt).get('client_version') or '1.132.21'), 'client_version_code': str(a.get('client_version_code') or _jwt_claims(jwt).get('client_version_code') or '2019121229'), 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
                                 cache[str(uid)] = e
                                 break
             except Exception:
@@ -798,7 +836,7 @@ def cache_get(uid):
                                     if str(a.get('uid')) == str(uid):
                                         jwt = a.get('jwt_token') or a.get('token')
                                         if jwt:
-                                            e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'CYBER_{str(uid)[-4:]}', 'region': tdata.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': 'OB55', 'client_version': '1.132.21', 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
+                                            e = {'account_id': int(a.get('account_id') or uid), 'nickname': a.get('nickname') or a.get('name') or f'CYBER_{str(uid)[-4:]}', 'region': tdata.get('region', 'BD'), 'level': int(a.get('level', 2) or 2), 'exp': int(a.get('exp', 48) or 48), 'likes': 0, 'token': jwt, 'server_time': int(a.get('server_time') or time.time()), 'aes_ak': bytes.fromhex(a['aes_ak']) if a.get('aes_ak') and isinstance(a['aes_ak'], str) else a.get('aes_ak') or AES_KEY, 'iv_i': bytes.fromhex(a['iv_i']) if a.get('iv_i') and isinstance(a['iv_i'], str) else a.get('iv_i') or AES_IV, 'functional_addrs': a.get('functional_addrs') or '202.81.106.94:39699', 'informational_addrs': a.get('informational_addrs') or '202.81.106.13:39801', 'release_version': str(a.get('release_version') or _jwt_release_version(jwt) or 'OB55'), 'client_version': str(a.get('client_version') or _jwt_claims(jwt).get('client_version') or '1.132.21'), 'client_version_code': str(a.get('client_version_code') or _jwt_claims(jwt).get('client_version_code') or '2019121229'), 'server_url': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_host': a.get('server_url') or 'https://clientbp.ppmainecoonghj.com', 'login_payload_data': b'', 'auth_type': 'guest', 'auth_uid': str(uid), 'auth_password': a.get('password', ''), 'access_token': a.get('access_token', ''), 'cached_at': time.time()}
                                             cache[str(uid)] = e
                                             break
                                 if e:
@@ -946,12 +984,12 @@ async def version_config(region='ID'):
             if d.get('vercfg_sign'):
                 _VERCFG_SIGN_CACHE[reg] = str(d['vercfg_sign'])
             if su:
-                res = (lr or 'OB55', rv or '1.132.21', su, gop_1, app_version)
+                res = (lr or 'OB56', rv or '1.135.3', su, gop_1, app_version)
                 _VER_CACHE[reg] = (res, time.time())
                 return res
         except Exception as e:
             print_error(f'[VERCONFIG] {e}')
-        fallback = ('OB55', '1.132.21', 'https://loginbp.ppmainecoonghj.com/', 'https://ffmconnect.ppmainecoonghj.com', app_version or '1.132.21')
+        fallback = ('OB56', '1.135.3', 'https://loginbp.ppmainecoonghj.com/', 'https://ffmconnect.ppmainecoonghj.com', app_version or '1.135.1')
         _VER_CACHE[reg] = (fallback, time.time())
         return fallback
 
@@ -1148,11 +1186,15 @@ def build_proto(fields):
             parts.append(encode_varint(k << 3 | 2) + encode_varint(len(ev)) + ev)
     return b''.join(parts)
 
-def encrypt_api(plain_hex):
-    return AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(bytes.fromhex(plain_hex), AES.block_size)).hex()
+def encrypt_api(plain_hex, key=None, iv=None):
+    k = key or AES_KEY
+    v = iv or AES_IV
+    return AES.new(k, AES.MODE_CBC, v).encrypt(pad(bytes.fromhex(plain_hex), AES.block_size)).hex()
 
-def encrypt_api_bytes(plain_bytes):
-    return AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(plain_bytes, AES.block_size))
+def encrypt_api_bytes(plain_bytes, key=None, iv=None):
+    k = key or AES_KEY
+    v = iv or AES_IV
+    return AES.new(k, AES.MODE_CBC, v).encrypt(pad(plain_bytes, AES.block_size))
 encrypt_aes = encrypt_api
 
 def _pb_varint(fn, val):
@@ -1213,12 +1255,13 @@ def _sq_prefix(base, region='BD'):
     if reg == 'IND':
         return base + '14'
     return base + '15'
-OB55_MAP_RESOURCES = [{1: 3, 2: 394}, {1: 4, 2: 391}, {1: 5, 2: 192}, {1: 29, 2: 204}, {1: 22, 2: 120}, {1: 14, 2: 175}, {1: 21}]
+OB56_MAP_RESOURCES = [{1: 3, 2: 395}, {1: 4, 2: 392}, {1: 5, 2: 192}, {1: 29, 2: 204}, {1: 22, 2: 120}, {1: 14, 2: 175}, {1: 21}]
+OB55_MAP_RESOURCES = OB56_MAP_RESOURCES
 
-def create_team(key, iv, region='BD', game_version='1.132.21', mode=1, match_mode=1):
+def create_team(key, iv, region='BD', game_version='1.135.3', mode=1, match_mode=1):
     region = str(region).upper() if region else 'BD'
     cmd = _sq_prefix('05', region)
-    fields = {1: 1, 2: {2: bytes.fromhex('01'), 3: int(mode), 4: 3, 5: 'en', 8: {1: 'IDC3', 2: 123, 3: region}, 9: 2, 10: bytes.fromhex('01090a0b1219202729'), 11: 1, 13: int(match_mode), 14: {1: '08FBA33B4BABE2790205390333330000009700050092005F72697EB2134DCBB2467625142201040e38e848dc0e748c3f6aa04d81000000ff1113090dcacfa16d', 2: 478, 3: '7e585d55', 4: 'y[Z]', 6: 12, 7: '15686677735a7506101c', 8: str(game_version), 9: 3, 10: 1, 11: '03626253513637754174'}, 19: 329, 21: bytes.fromhex('374f521955'), 24: OB55_MAP_RESOURCES, 27: 'a_6534489873065906362'}}
+    fields = {1: 1, 2: {2: bytes.fromhex('01'), 3: int(mode), 4: 3, 5: 'en', 8: {1: 'IDC3', 2: 123, 3: region}, 9: 2, 10: bytes.fromhex('01090a0b1219202729'), 11: 1, 13: int(match_mode), 14: {1: '08FBA33B4BABE2790205390333330000009700050092005F72697EB2134DCBB2467625142201040e38e848dc0e748c3f6aa04d81000000ff1113090dcacfa16d', 2: 478, 3: '7e585d55', 4: 'y[Z]', 6: 12, 7: '15686677735a7506101c', 8: str(game_version), 9: 3, 10: 1, 11: '03626253513637754174'}, 19: 329, 21: bytes.fromhex('374f521955'), 24: OB56_MAP_RESOURCES, 27: 'a_6534489873065906362'}}
     return create_packet(create_proto(fields).hex(), cmd, key, iv)
 
 def team_fresh(account_id, key, iv, region='BD'):
@@ -1229,9 +1272,9 @@ def invite_player_in_team(target_uid, key, iv, region='BD'):
     reg = str(region).upper() if region else 'BD'
     return create_packet(create_proto({1: 2, 2: {1: int(target_uid), 2: reg, 4: 1}}).hex(), _sq_prefix('05', region), key, iv)
 
-def accept_team_invite(target_uid, group_id, key, iv, region='BD', game_version='1.132.21'):
+def accept_team_invite(target_uid, group_id, key, iv, region='BD', game_version='1.135.3'):
     reg = str(region).upper() if region else 'BD'
-    fields = {1: 4, 2: {1: int(target_uid), 3: int(target_uid), 4: bytes.fromhex('0107090a0b120f19202729'), 8: 1, 9: {1: '08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d', 2: 235, 3: {14: 80, 11: 86}, 4: '{Y\\R', 6: 13, 7: {2: 4}, 8: str(game_version or '1.132.21'), 9: 2, 10: 1, 11: '0362625351'}, 10: str(group_id), 11: {'1': 'IDC3', '2': 107, '3': reg}, 13: 'en', 16: '374f5219', 20: {1: 21}, 23: 'a_6534489873065906362', 24: 'https://dl-sg-production.freefiremobile.com/', 27: {1: 2, 2: 4}}}
+    fields = {1: 4, 2: {1: int(target_uid), 3: int(target_uid), 4: bytes.fromhex('0107090a0b120f19202729'), 8: 1, 9: {1: '08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d', 2: 235, 3: {14: 80, 11: 86}, 4: '{Y\\R', 6: 13, 7: {2: 4}, 8: str(game_version or '1.135.3'), 9: 2, 10: 1, 11: '0362625351'}, 10: str(group_id), 11: {'1': 'IDC3', '2': 107, '3': reg}, 13: 'en', 16: '374f5219', 20: {1: 21}, 23: 'a_6534489873065906362', 24: 'https://dl-sg-production.freefiremobile.com/', 27: {1: 2, 2: 4}}}
     return create_packet(create_proto(fields).hex(), _sq_prefix('05', region), key, iv)
 
 def start_match_team(account_id, key, iv, region='BD', mode=1, match_mode=1):
@@ -1259,9 +1302,9 @@ _BRR_14_3 = '7e585b531407064e5c060f5c545605510454060e0f565a0855000f5700035a53050
 _BRR_14_7 = '1c07444b420505050507161c627f716373697b5f547150535453'
 _BRR_14_11 = 'bbSQ68RnTqvPAtV2KyoVlUpGpMXJXdsTiFVIfJ+7BSOgmZQUjUvIfl0abSNF8A1HaobXTtLCKIlke271rUesYIqWs6tBxcqptWSENyp+OpIiHEebgPPkp8mJfTKx7/xyTOd5+r5nUtDiWOsvk4x70kFRzYYsXslFyxgcs7i+Gd8pistEh4oIKBhK/pqObAPonP2MRfykXVlwr2aqYNWaiKvwg160yg5QMrxBhKPEktDUEREOLOOqTn7BgyPCchOSmO3O8665pTjHzZx4wKV+Hz7KcuPNqZMWBrsFwcw8/eACZfvSWDZKhXivvchspGQatFjdQV83z+czsP+ALOPx2Rvf1Yw1LAp5PgOw2clCOQ9hOxyyv8mq4RDK1cJDGOT/L8xrv08eZpExjA7g5P6uf0B8To3U8sKTKHevbdoRAC/lUfWL9PaS6jLp9cN9VLgpe1/xpLkc8dw9X4PpGswKOeeuR2Vm8oX15lhOWj3oLMfzgXssimHxrAQrRG/nHre5Nn4cXhnA/MAG3SrDErspw+lquHeq4ZGjUpxo+fjKk2SymcYgAO2RW0IsyV9b9vJ5j771OZd2PJs05ThGtVgFA/hWg/tAmYv5S0y4y52b1AOiaqtkmp6HNjguqYIaE90v5uOmlBOBeMwMD/Lb3mRs9vQRTZNxN3nsQ/2FZwMbt52n3pUNmSvfLyacmJ1nZy2LDTIXAbRXgk561x4='
 
-def r4advai_br_create_team(key, iv, game_version='1.132.21', region='BD'):
+def r4advai_br_create_team(key, iv, game_version='1.135.3', region='BD'):
     reg = str(region or 'BD').upper()
-    fields = {1: 1, 2: {2: bytes.fromhex('01'), 3: 1, 4: 3, 5: 'en', 8: [{1: 'IDC2', 3: reg}, {1: 'IDC3', 3: reg}, {1: 'IDC1', 3: reg}], 9: 2, 10: bytes.fromhex('01090a0b1219202729'), 11: 1, 13: 1, 14: {1: _BRR_14_1, 2: 181, 3: bytes.fromhex(_BRR_14_3), 4: 'vYY]', 6: 12, 7: bytes.fromhex(_BRR_14_7), 8: str(game_version or '1.132.21'), 9: 6, 10: 1, 11: b'\x03' + _BRR_14_11.encode()}, 19: 329, 21: bytes.fromhex('374f521955'), 24: OB55_MAP_RESOURCES}}
+    fields = {1: 1, 2: {2: bytes.fromhex('01'), 3: 1, 4: 3, 5: 'en', 8: [{1: 'IDC2', 3: reg}, {1: 'IDC3', 3: reg}, {1: 'IDC1', 3: reg}], 9: 2, 10: bytes.fromhex('01090a0b1219202729'), 11: 1, 13: 1, 14: {1: _BRR_14_1, 2: 181, 3: bytes.fromhex(_BRR_14_3), 4: 'vYY]', 6: 12, 7: bytes.fromhex(_BRR_14_7), 8: str(game_version or '1.135.3'), 9: 6, 10: 1, 11: b'\x03' + _BRR_14_11.encode()}, 19: 329, 21: bytes.fromhex('374f521955'), 24: OB56_MAP_RESOURCES}}
     return r4advai_br_create_packet(r4advai_br_create_proto(fields).hex(), _r4advai_br_prefix(reg), key, iv)
 
 def r4advai_br_create_proto(fields):
@@ -1316,7 +1359,7 @@ def _pb_encode_ordered(fields: Dict[int, Any]) -> bytes:
     return bytes(buf)
 _FIELD_102_BYTES = bytes.fromhex('4503454457550c0766')
 
-def _build_real_login_fields(access_token, open_id, platform, client_version, dev=None, lang_code='en', region='BD') -> Dict[int, Any]:
+def _build_real_login_fields(access_token, open_id, platform, client_version, dev=None, lang_code='en', region='BD', release_version=None) -> Dict[int, Any]:
     plat_str = str(platform)
     plat_int = int(platform) if str(platform).isdigit() else 4
     reg = str(region or 'BD').upper()
@@ -1355,23 +1398,29 @@ def _build_real_login_fields(access_token, open_id, platform, client_version, de
             md = str(dev['model']).strip()
             f[25] = md if not br or md.lower().startswith(br.lower()) else f'{br} {md}'
     is_arm64 = 'ARM64' in str(f.get(15, '')).upper()
-    f.update({3: str(datetime.now())[:-7], 4: 'free fire', 5: 1 if plat_str in ('1', '4') else plat_int, 7: str(client_version or '1.132.21'), 11: 'CarrierDataNetwork', 19: (dev or {}).get('unique_device_id') or f'Google|{uuid.uuid4()}', 20: (dev or {}).get('client_ip') or '103.145.112.210', 21: lang_code, 22: str(open_id), 23: plat_str, 26: reg, 29: str(access_token), 30: 1, 42: 'Cellular', 73: 3 if is_arm64 else 2, 74: '/data/app/~~yACsV8QOk9OexgajWQP30A==/com.dts.freefireth-Bi_wPVrrhYM2nYncc29q7Q==/lib/' + ('arm64' if is_arm64 else 'arm'), 76: 1, 78: 3, 79: 2 if is_arm64 else 1, 81: '64' if is_arm64 else '32', 83: '2019121229', 86: 'OpenGLES2', 87: 8191, 88: plat_int, 92: random.randint(8000, 18000), 93: 'android', 95: 111107, 97: 1, 98: 1, 99: plat_str, 100: plat_str, 102: _FIELD_102_BYTES, 103: 1})
+    _rel = str(release_version or ('OB56' if str(client_version or '').startswith('1.135.') else 'OB55')).upper()
+    _vcode = _release_client_version_code(_rel)
+    f.update({3: str(datetime.now())[:-7], 4: 'free fire', 5: 1 if plat_str in ('1', '4') else plat_int, 7: str(client_version or '1.132.21'), 11: 'CarrierDataNetwork', 19: (dev or {}).get('unique_device_id') or f'Google|{uuid.uuid4()}', 20: (dev or {}).get('client_ip') or '103.145.112.210', 21: lang_code, 22: str(open_id), 23: plat_str, 26: reg, 29: str(access_token), 30: 1, 42: 'Cellular', 73: 3 if is_arm64 else 2, 74: '/data/app/~~yACsV8QOk9OexgajWQP30A==/com.dts.freefireth-Bi_wPVrrhYM2nYncc29q7Q==/lib/' + ('arm64' if is_arm64 else 'arm'), 76: 1, 78: 3, 79: 2 if is_arm64 else 1, 81: '64' if is_arm64 else '32', 83: _vcode, 86: 'OpenGLES2', 87: 8191, 88: plat_int, 92: random.randint(8000, 18000), 93: 'android', 95: 111107, 97: 1, 98: 1, 99: plat_str, 100: plat_str, 102: _FIELD_102_BYTES, 103: 1})
     return f
 
-async def get_payload(access_token, open_id, platform, version, lang_code='en', region='ID', uid_hint=None):
+async def get_payload(access_token, open_id, platform, version, lang_code='en', region='ID', uid_hint=None, release_version=None):
     dev = get_device_for_account(str(uid_hint or open_id))
-    major_login = _build_real_login_fields(access_token, open_id, platform, version, dev=dev, lang_code=lang_code, region=region)
+    _rel = str(release_version or ('OB56' if str(version or '').startswith('1.135.') else 'OB55')).upper()
+    major_login = _build_real_login_fields(access_token, open_id, platform, version, dev=dev, lang_code=lang_code, region=region, release_version=_rel)
     get_login_data = dict(major_login)
     get_login_data[99] = '0'
     get_login_data[103] = 1
     proto1 = _pb_encode_ordered(major_login).hex()
     proto2 = _pb_encode_ordered(get_login_data).hex()
-    return (bytes.fromhex(encrypt_aes(proto1)), bytes.fromhex(encrypt_aes(proto2)))
+    _k, _iv = _release_crypto(_rel)
+    return (bytes.fromhex(encrypt_aes(proto1, _k, _iv)), bytes.fromhex(encrypt_aes(proto2, _k, _iv)))
 
-async def build_majorlogin_payload(open_id, access_token, platform, client_version, dev, region='BD'):
+async def build_majorlogin_payload(open_id, access_token, platform, client_version, dev, region='BD', release_version=None):
     try:
-        f = _build_real_login_fields(access_token, open_id, platform, client_version, dev=dev, region=region)
-        return encrypt_api_bytes(_pb_encode_ordered(f))
+        _rel = str(release_version or ('OB56' if str(client_version or '').startswith('1.135.') else 'OB55')).upper()
+        f = _build_real_login_fields(access_token, open_id, platform, client_version, dev=dev, region=region, release_version=_rel)
+        _k, _iv = _release_crypto(_rel)
+        return encrypt_api_bytes(_pb_encode_ordered(f), _k, _iv)
     except Exception as e:
         print_error(f'build_majorlogin_payload: {e}')
         return None
@@ -1602,7 +1651,7 @@ async def ping_worker(account_id, token, release_version, region='ID', ping_url=
         if DEBUG_TEAM_PACKETS:
             print_info(f'[PING] Stopped {uid_str} OK={ok_count}')
 
-async def build_tcp_startup_packet(account_id, token, server_time, key, iv, region='ID', typ='OnLine'):
+async def build_tcp_startup_packet(account_id, token, server_time, key, iv, region='ID', typ='OnLine', release_version='OB56'):
     if isinstance(key, str) and key:
         try:
             key = bytes.fromhex(key)
@@ -1632,9 +1681,13 @@ async def build_tcp_startup_packet(account_id, token, server_time, key, iv, regi
     enc = (await aes_encrypt(token.encode(), key, iv)).hex()
     enc_len = f'{len(enc) // 2:08x}'
     reg = str(region).upper() if region else 'BD'
+    rel_u = str(release_version or 'OB56').strip().upper()
     if typ == 'OnLine':
-        pfx = '7219' if reg in ('ID', 'BD') else '7214' if reg == 'IND' else '7215'
-        return f'{pfx}{uid_hex}{ts_hex}00000000{enc_len}{enc}'
+        if rel_u == 'OB55':
+            pfx = '7219' if reg in ('ID', 'BD') else '7214' if reg == 'IND' else '7215'
+            return f'{pfx}{uid_hex}{ts_hex}00000000{enc_len}{enc}'
+        pfx = '7319' if reg in ('ID', 'BD') else '7314' if reg == 'IND' else '7315'
+        return f'{pfx}{uid_hex}{ts_hex}00000000{ts_hex}{enc_len}{enc}'
     pfx = '9219' if reg in ('ID', 'BD') else '9214' if reg == 'IND' else '9215'
     return f'{pfx}{uid_hex}{ts_hex}{enc_len}{enc}'
 
@@ -1644,11 +1697,14 @@ async def send_keep_alive(region='BD'):
         return bytes.fromhex('0219' if reg in ('ID', 'BD') else '0214' if reg == 'IND' else '0215')
     except Exception:
         return bytes.fromhex('0219')
-BR_HEX = '080112800a0a010110013a110a044944433110aa011a064555524f50453a100a044944433210311a064555524f504540014a0801090a0b1219202758016291090a8001303838463832424630324139363736373032303130313030303030303030303030303031363030303130303135303030323232463937454545304630303030303034363736323531343030303030303030303030303030303030303030303030303030303030303030303030303066663030303030303030636163666131366410241afb02735d5e571400024a775d45414d1a041b1c001f11010449715f4243481a001e1d071c1703004b1a4066785c524570735c51486775421b5c5a4c07504042685a63610816054e19025e75196001477c015165406370195f5547404e4550640103020f1304064863754268676c755f65576e40467e5f0a417a4701026d675d6e73670b1108495a4c6a0b78470b740065645e525a057258425f584a447d4e6759440c11044e7c596d7f4b625f7d04055a47505c4e1d6b5b4107447d7201057d7f0f14084e430457674f7e517d72015172415d027473577c4d615f79535256780911030f4d5e027a797f614165067806505d53777750475e75064257076500460817014e741e7e5078487e7a7c465e7669767153497064605a7376677773550d160148037e18675966787f4c42607a645f577e7b441b460776026b18685d0b110205490060020f70676175654674706671797f41067346677c4e06585e780f15074c57047b40517075415f6364027259674b5b0166407f7340600407770a22047a5d5c52300b3a0a167305067162727516134208312e3133302e3232480350015ae90403626253513635686e556f4e36416456324b796f566c636f477776484f624e56526c4d727073504b4f43654177616848494176795556497273743752737149734a7a786b3247525268377a2f637664626d504f6a73552f79626d38547a4c69586d2f474351696d494b53486833447955726f39515152756c34545350626d6d624b7949565937545671577059455372323646572f59624578507338514f706d317372785455736c30796a434144444d4f34616a654b615753366361496c554b4963797a494e396d52516f715277687939797257476d337a644345337a6a61436f492f5a585233656f65365a42647a64677654636b6b665733356e4d4c6a6a565072564b6433523172756174394e50514150724a5546627859696c4c5a3859707336654d5447666b6649793574666a526c314d4648706b51774c6373374439656378566c41636f374e664f6d2b30654756466c4434744478706771385533595973587645384842502f70666c767a737138316a32524f4d7857437556445442492f684735625462773166456e4249725162762b636144775147696f74554e316d4c4b77734379456f4766706746614251457645672b736a764c4c78704743334c304a5344532f74526169504354553344374e6249306547516651622f5a466f4c36455630775a324d6f583932414c572f5049752f56634663584e70596b356f7966326151416a536971486a2f363276354843644f525551303578754e6171795251625653704654303137655237675255636b4966366c6f447476342b514e4a4670766d74757077707774396a5a5974437a4b56743657726d6e36785837706658456251555434684f3758a201050803108703a201050804108103a20105080510c001a20105081d10cc01a2010408161078a20105080e10af01a201020815'
+OB55_BR_HEX = '080112800a0a010110013a110a044944433110aa011a064555524f50453a100a044944433210311a064555524f504540014a0801090a0b1219202758016291090a8001303838463832424630324139363736373032303130313030303030303030303030303031363030303130303135303030323232463937454545304630303030303034363736323531343030303030303030303030303030303030303030303030303030303030303030303030303066663030303030303030636163666131366410241afb02735d5e571400024a775d45414d1a041b1c001f11010449715f4243481a001e1d071c1703004b1a4066785c524570735c51486775421b5c5a4c07504042685a63610816054e19025e75196001477c015165406370195f5547404e4550640103020f1304064863754268676c755f65576e40467e5f0a417a4701026d675d6e73670b1108495a4c6a0b78470b740065645e525a057258425f584a447d4e6759440c11044e7c596d7f4b625f7d04055a47505c4e1d6b5b4107447d7201057d7f0f14084e430457674f7e517d72015172415d027473577c4d615f79535256780911030f4d5e027a797f614165067806505d53777750475e75064257076500460817014e741e7e5078487e7a7c465e7669767153497064605a7376677773550d160148037e18675966787f4c42607a645f577e7b441b460776026b18685d0b110205490060020f70676175654674706671797f41067346677c4e06585e780f15074c57047b40517075415f6364027259674b5b0166407f7340600407770a22047a5d5c52300b3a0a167305067162727516134208312e3133302e3232480350015ae90403626253513635686e556f4e36416456324b796f566c636f477776484f624e56526c4d727073504b4f43654177616848494176795556497273743752737149734a7a786b3247525268377a2f637664626d504f6a73552f79626d38547a4c69586d2f474351696d494b53486833447955726f39515152756c34545350626d6d624b7949565937545671577059455372323646572f59624578507338514f706d317372785455736c30796a434144444d4f34616a654b615753366361496c554b4963797a494e396d52516f715277687939797257476d337a644345337a6a61436f492f5a585233656f65365a42647a64677654636b6b665733356e4d4c6a6a565072564b6433523172756174394e50514150724a5546627859696c4c5a3859707336654d5447666b6649793574666a526c314d4648706b51774c6373374439656378566c41636f374e664f6d2b30654756466c4434744478706771385533595973587645384842502f70666c767a737138316a32524f4d7857437556445442492f684735625462773166456e4249725162762b636144775147696f74554e316d4c4b77734379456f4766706746614251457645672b736a764c4c78704743334c304a5344532f74526169504354553344374e6249306547516651622f5a466f4c36455630775a324d6f583932414c572f5049752f56634663584e70596b356f7966326151416a536971486a2f363276354843644f525551303578754e6171795251625653704654303137655237675255636b4966366c6f447476342b514e4a4670766d74757077707774396a5a5974437a4b56743657726d6e36785837706658456251555434684f3758a201050803108703a201050804108103a20105080510c001a20105081d10cc01a2010408161078a20105080e10af01a201020815'
+OB56_BR_HEX = '12ff093a111a064555524f50450a044944433110aa013a101a064555524f50450a044944433210316290094207312e3133352e320a8001303838463832424630324139363736373032303130313030303030303030303030303031363030303130303135303030323232463937454545304630303030303034363736323531343030303030303030303030303030303030303030303030303030303030303030303030303066663030303030303030636163666131366410241afb02735d5e571400024a775d45414d1a041b1c001f11010449715f4243481a001e1d071c1703004b1a4066785c524570735c51486775421b5c5a4c07504042685a63610816054e19025e75196001477c015165406370195f5547404e4550640103020f1304064863754268676c755f65576e40467e5f0a417a4701026d675d6e73670b1108495a4c6a0b78470b740065645e525a057258425f584a447d4e6759440c11044e7c596d7f4b625f7d04055a47505c4e1d6b5b4107447d7201057d7f0f14084e430457674f7e517d72015172415d027473577c4d615f79535256780911030f4d5e027a797f614165067806505d53777750475e75064257076500460817014e741e7e5078487e7a7c465e7669767153497064605a7376677773550d160148037e18675966787f4c42607a645f577e7b441b460776026b18685d0b110205490060020f70676175654674706671797f41067346677c4e06585e780f15074c57047b40517075415f6364027259674b5b0166407f7340600407770a22047a5d5c52300b3a0a16730506716272751613480350015ae90403626253513635686e556f4e36416456324b796f566c636f477776484f624e56526c4d727073504b4f43654177616848494176795556497273743752737149734a7a786b3247525268377a2f637664626d504f6a73552f79626d38547a4c69586d2f474351696d494b53486833447955726f39515152756c34545350626d6d624b7949565937545671577059455372323646572f59624578507338514f706d317372785455736c30796a434144444d4f34616a654b615753366361496c554b4963797a494e396d52516f715277687939797257476d337a644345337a6a61436f492f5a585233656f65365a42647a64677654636b6b665733356e4d4c6a6a565072564b6433523172756174394e50514150724a5546627859696c4c5a3859707336654d5447666b6649793574666a526c314d4648706b51774c6373374439656378566c41636f374e664f6d2b30654756466c4434744478706771385533595973587645384842502f70666c767a737138316a32524f4d7857437556445442492f684735625462773166456e4249725162762b636144775147696f74554e316d4c4b77734379456f4766706746614251457645672b736a764c4c78704743334c304a5344532f74526169504354553344374e6249306547516651622f5a466f4c36455630775a324d6f583932414c572f5049752f56634663584e70596b356f7966326151416a536971486a2f363276354843644f525551303578754e6171795251625653704654303137655237675255636b4966366c6f447476342b514e4a4670766d74757077707774396a5a5974437a4b56743657726d6e36785837706658456251555434684f37580a0101100140014a0801090a0b121920275801a201050803108b03a201050804108803a20105080510c001a20105081d10cc01a2010408161078a20105080e10af01a2010208150801'
+BR_HEX = OB56_BR_HEX
 
-# Build and dispatch OB55 Battle Royale start frame
+# Build and dispatch Battle Royale start frame
 async def start_game_battle_royale(region, client_version, writer, key, iv):
-    packet = bytes.fromhex(BR_HEX)
+    is_ob56 = str(client_version or '').startswith('1.135.')
+    packet = bytes.fromhex(OB56_BR_HEX if is_ob56 else OB55_BR_HEX)
     try:
         proto = thunderFF_pb2.StartMatch()
         proto.ParseFromString(packet)
@@ -2088,23 +2144,32 @@ def _sync_decode_packet(packet, key, mask=None, needed_cmds=None):
 async def decode_packet(packet, key, mask=None):
     return _sync_decode_packet(packet, key, mask=mask)
 
-async def build_match_startup_packets(token, udp_key, match_code, account_id, block_val, server_ip='', region='ID', client_version='1.132.21', client_version_code='2019121229', access_token='', mode_id=BR_MODE_ID, map_id=BR_MAP_ID, client_launch_ticks=None):
+async def build_match_startup_packets(token, udp_key, match_code, account_id, block_val, server_ip='', region='ID', client_version='1.135.3', client_version_code=None, access_token='', mode_id=BR_MODE_ID, map_id=BR_MAP_ID, client_launch_ticks=None):
     token = token.strip()
     udp_key = bytes.fromhex(udp_key)
     match_code = [int(ch) for ch in str(match_code).strip()]
-    thunder_jwt = token[:660] if len(token) > 660 else token
-    sharma_jwt = token[660:] if len(token) > 660 else ''
+    _is_ob56 = str(client_version or '').startswith('1.135') or str(client_version_code or '') in ('2019121492', '2019121489') or len(token) > 1060
+    _split = 1060 if _is_ob56 else 660
+    _cvc = str(client_version_code or ('2019121492' if _is_ob56 else '2019121229'))
+    if not _is_ob56 and str(_cvc) in ('2019121492', '2019121489'):
+        _cvc = '2019121229'
+    thunder_jwt = token[:_split] if len(token) > _split else token
+    sharma_jwt = token[_split:] if len(token) > _split else ''
     eth = thunder_jwt.encode() if isinstance(thunder_jwt, str) else thunder_jwt
     esh = sharma_jwt.encode() if isinstance(sharma_jwt, str) else sharma_jwt
     garena420 = _sync_has_ssan_zig(len(eth)) + eth
     reg = str(region).upper() if region else 'ID'
     if client_launch_ticks is None:
         client_launch_ticks = int((time.time() - random.uniform(25.0, 90.0)) * 10000000) + 621355968000000000
-    csoversea_block = bytes.fromhex('ca0163736f7665727365612e7374726f6e67686f6c642e66726565666972656d6f62696c652e636f6d3b302e302e302e303b33342e3132362e37362e34353b33342e38372e3137372e31343b33342e38372e3137302e3233303b33352e3138352e3138332e3537000000000000010000000000000000000000000100000000000100000000030200') + _sync_has_ssan_zig(int(client_launch_ticks)) + b'\x02\x00'
-    mid = bytes.fromhex('0000000001010101030101') + _sync_has_ssan_zig(len(reg)) + reg.encode()
+    if _is_ob56:
+        csoversea_block = bytes.fromhex('ca0163736f7665727365612e7374726f6e67686f6c642e66726565666972656d6f62696c652e636f6d3b302e302e302e303b33342e3132362e37362e34353b33342e38372e3137372e31343b33342e38372e3137302e3233303b33352e3138352e3138332e353700000000000001000000000000000000000000010000ae0600000000020000030200') + _sync_has_ssan_zig(int(client_launch_ticks)) + b'\x02\x00'
+        mid = bytes.fromhex('0000000001010102030101') + _sync_has_ssan_zig(len(reg)) + reg.encode()
+    else:
+        csoversea_block = bytes.fromhex('ca0163736f7665727365612e7374726f6e67686f6c642e66726565666972656d6f62696c652e636f6d3b302e302e302e303b33342e3132362e37362e34353b33342e38372e3137372e31343b33342e38372e3137302e3233303b33352e3138352e3138332e3537000000000000010000000000000000000000000100000000000100000000030200') + _sync_has_ssan_zig(int(client_launch_ticks)) + b'\x02\x00'
+        mid = bytes.fromhex('0000000001010101030101') + _sync_has_ssan_zig(len(reg)) + reg.encode()
     mid += bytes.fromhex('0001030001000004')
     mid += _sync_has_ssan_zig(len(client_version)) + client_version.encode()
-    mid += _sync_has_ssan_zig(len(client_version_code)) + client_version_code.encode()
+    mid += _sync_has_ssan_zig(len(_cvc)) + _cvc.encode()
     mid += csoversea_block
     clean_ip = server_ip.split(':')[0] if server_ip else '0.0.0.0'
     mid += _sync_has_ssan_zig(len(clean_ip)) + clean_ip.encode()
@@ -2883,27 +2948,88 @@ def _normalize_server_url(url, region=''):
             return 'https://clientbp.freefireind.in'
     return u or _get_region_url(r)
 
-def _create_clan_payload(clan_id):
+def _create_clan_payload(clan_id, release_version=None, join_type=1):
     try:
         raw = encode_varint(8) + encode_varint(int(clan_id))
-        return AES.new(AES_KEY, AES.MODE_CBC, AES_IV).encrypt(pad(raw, AES.block_size))
+        if join_type is not None:
+            raw += encode_varint(16) + encode_varint(int(join_type))
+        _k, _iv = _release_crypto(release_version)
+        return AES.new(_k, AES.MODE_CBC, _iv).encrypt(pad(raw, AES.block_size))
     except Exception:
         return None
 
-async def join_clan(jwt_token, clan_id, region_hint=None, server_url=None):
+def _clan_state_has(auth_uid):
+    try:
+        with _clan_file_lock:
+            if not os.path.exists(CLAN_STATE_FILE):
+                return False
+            with open(CLAN_STATE_FILE, 'r', encoding='utf-8') as cf:
+                return str(auth_uid) in set(json.load(cf))
+    except Exception:
+        return False
+
+def mark_clan_joined(auth_uid):
+    try:
+        with _clan_file_lock:
+            done = set()
+            if os.path.exists(CLAN_STATE_FILE):
+                try:
+                    with open(CLAN_STATE_FILE, 'r', encoding='utf-8') as cf:
+                        done = set(json.load(cf))
+                except Exception:
+                    done = set()
+            done.add(str(auth_uid))
+            tmp = CLAN_STATE_FILE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as cf:
+                json.dump(sorted(done), cf)
+            os.replace(tmp, CLAN_STATE_FILE)
+    except Exception:
+        pass
+
+async def join_clan(jwt_token, clan_id, region_hint=None, server_url=None, release_version=None):
     try:
         region = (str(region_hint or '').strip() or _get_region_from_jwt(jwt_token)).upper()
         base_url = _normalize_server_url(server_url or _get_region_url(region), region)
-        payload = _create_clan_payload(clan_id)
-        if not payload:
-            return (False, 'payload build failed')
-        hdrs = {'Expect': '100-continue', 'Authorization': f'Bearer {jwt_token}', 'X-Unity-Version': '2018.4.12f1', 'X-GA': 'v1 1', 'ReleaseVersion': 'OB55', 'Content-Type': 'application/octet-stream', 'User-Agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)', 'Host': base_url.replace('https://', '').split('/')[0], 'Connection': 'Keep-Alive', 'Accept-Encoding': 'gzip'}
-        r = await client.post(base_url.rstrip('/') + '/RequestJoinClan', headers=hdrs, content=payload, timeout=15.0)
-        print_info(f'[CLAN] Join status: {r.status_code} | Region: {region} | Host: {base_url}')
-        if r.status_code == 200:
-            print_success(f'[CLAN] Join request sent for clan {clan_id}')
+        _chost = base_url.replace('https://', '').replace('http://', '').split('/')[0]
+        _pref_rel = str(release_version or '').strip().upper() or _jwt_release_version(jwt_token) or 'OB56'
+        r = None
+        last_err = ''
+        for rver in _http_rel_candidates(_pref_rel, _chost):
+            payload = _create_clan_payload(clan_id, release_version=rver, join_type=1)
+            if not payload:
+                return (False, 'payload build failed')
+            hdrs = {
+                'Expect': '100-continue',
+                'Authorization': f'Bearer {jwt_token}',
+                'X-Unity-Version': '2018.4.12f1',
+                'X-GA': 'v1 1',
+                'X-GA-SV': str(int(time.time())),
+                'ReleaseVersion': rver,
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'User-Agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)',
+                'Host': _chost,
+                'Connection': 'Keep-Alive',
+                'Accept': '*/*',
+                'Accept-Encoding': 'deflate, gzip',
+            }
+            r = await client.post(base_url.rstrip('/') + '/RequestJoinClan', headers=hdrs, content=payload, timeout=15.0)
+            if r.status_code == 200:
+                _HTTP_REL_OVERRIDE[_chost] = rver
+                break
+            text = (r.text or '').strip()
+            last_err = text[:120]
+            if 'SAME_CLAN' in text.upper():
+                print_info(f'[CLAN] {clan_id} already joined for this account (SAME_CLAN_REQUEST)')
+                return (True, text[:80])
+            if r.status_code not in (400, 401, 500) and 'PROTOCOL_NOT_AVAILABLE' not in text.upper():
+                break
+            if r.status_code == 400 and 'PROTOCOL_NOT_AVAILABLE' not in text.upper():
+                break
+        if r is not None and r.status_code == 200:
+            print_success(f'[CLAN] Join request sent for clan {clan_id} ({rver}, {region})')
             return (True, '')
-        return (False, r.text.strip()[:120])
+        print_warning(f'[CLAN] Join status: {getattr(r, "status_code", "?")} | {last_err} | Region: {region} | Host: {base_url}')
+        return (False, last_err or (r.text.strip()[:120] if r is not None else 'no response'))
     except Exception as e:
         print_error(f'[CLAN] Join error: {e}')
         return (False, str(e))
@@ -3661,12 +3787,13 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                             ip, port = str(fresh['functional_addrs']).split(':', 1)
                         current_key = fresh['aes_ak']
                         current_iv = fresh['iv_i']
-                        _pkt_k = (str(fresh['account_id']), str(fresh['token']), int(fresh['server_time']), bytes(current_key), bytes(current_iv), str(fresh.get('region', account_region)))
+                        _fk_rel = str(fresh.get('release_version') or _jwt_release_version(fresh.get('token')) or (current_account_data or {}).get('release_version') or 'OB56')
+                        _pkt_k = (str(fresh['account_id']), str(fresh['token']), int(fresh['server_time']), bytes(current_key), bytes(current_iv), str(fresh.get('region', account_region)), _fk_rel)
                         if _tcp_pkt_cache and _tcp_pkt_cache[0] == _pkt_k:
                             current_token = _tcp_pkt_cache[1]
                             _tcp_pkt_bytes = _tcp_pkt_cache[2]
                         else:
-                            current_token = await build_tcp_startup_packet(fresh['account_id'], fresh['token'], fresh['server_time'], current_key, current_iv, region=fresh.get('region', account_region), typ='OnLine')
+                            current_token = await build_tcp_startup_packet(fresh['account_id'], fresh['token'], fresh['server_time'], current_key, current_iv, region=fresh.get('region', account_region), typ='OnLine', release_version=_fk_rel)
                             _tcp_pkt_bytes = bytes.fromhex(current_token)
                             _tcp_pkt_cache = (_pkt_k, current_token, _tcp_pkt_bytes)
                         session_loaded_at = time.time()
@@ -3958,7 +4085,11 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                 acc_tok = current_account_data.get('access_token', '') if current_account_data else ''
                                 mid, mp = (BR_MODE_ID, BR_MAP_ID)
                                 tag = 'BATTLE_ROYALE'
-                                thunder, sharma = await build_match_startup_packets(token, udp_key, match_code, effective, block_val or 0, server_ip=server_ip_port, region=account_region, client_version=client_version, access_token=acc_tok, mode_id=mid, map_id=mp)
+                                _cd = current_account_data or {}
+                                _ccode = str(_cd.get('client_version_code') or '')
+                                if not _ccode:
+                                    _ccode = '2019121492' if str(client_version or '').startswith('1.135.') else '2019121229'
+                                thunder, sharma = await build_match_startup_packets(token, udp_key, match_code, effective, block_val or 0, server_ip=server_ip_port, region=account_region, client_version=client_version, client_version_code=_ccode, access_token=acc_tok, mode_id=mid, map_id=mp)
                                 match_index = await _inc_match(uid_str)
                                 try:
                                     bot_state.increment_match_started()
@@ -4258,11 +4389,11 @@ async def process_account_uid_pass(uid, password, region_hint=None):
         dev = get_device_for_account(uid)
         lpd_gl = None
         try:
-            ml_payload, gl_payload = await get_payload(at, oid, str(pf), cv, lang_code=lang_hint, region=region_hint, uid_hint=uid)
+            ml_payload, gl_payload = await get_payload(at, oid, str(pf), cv, lang_code=lang_hint, region=region_hint, uid_hint=uid, release_version=rel)
             lpd = ml_payload
             lpd_gl = gl_payload
         except Exception:
-            lpd = await build_majorlogin_payload(oid, at, pf, cv, dev, region=region_hint)
+            lpd = await build_majorlogin_payload(oid, at, pf, cv, dev, region=region_hint, release_version=rel)
         if not lpd:
             return None
         mresp = await send_majorlogin(lpd, rel, su)
@@ -4320,7 +4451,7 @@ async def process_account_token(access_token):
         if not oid:
             return None
         dev = get_device_for_account(oid)
-        lpd, lpd_gl = await get_payload(access_token, oid, str(pf), cv, region='ID', uid_hint=oid)
+        lpd, lpd_gl = await get_payload(access_token, oid, str(pf), cv, region='ID', uid_hint=oid, release_version=rel)
         if not lpd:
             return None
         mresp = await send_majorlogin(lpd, rel, su)
@@ -4361,50 +4492,38 @@ async def run_account_worker(ad, label, group_id=None, clan_id=None):
     try:
         reg = ad.get('region', 'ID')
         ad['server_url'] = _normalize_server_url(ad.get('server_url'), reg)
-        tcp_online = await build_tcp_startup_packet(ad['account_id'], ad['token'], ad['server_time'], ad['aes_ak'], ad['iv_i'], region=reg, typ='OnLine')
-        tcp_chat = await build_tcp_startup_packet(ad['account_id'], ad['token'], ad['server_time'], ad['aes_ak'], ad['iv_i'], region=reg, typ='ChaT')
+        _rel_start = ad.get('release_version') or _jwt_release_version(ad.get('token')) or 'OB56'
+        tcp_online = await build_tcp_startup_packet(ad['account_id'], ad['token'], ad['server_time'], ad['aes_ak'], ad['iv_i'], region=reg, typ='OnLine', release_version=_rel_start)
+        tcp_chat = await build_tcp_startup_packet(ad['account_id'], ad['token'], ad['server_time'], ad['aes_ak'], ad['iv_i'], region=reg, typ='ChaT', release_version=_rel_start)
         _target_clan = str(clan_id or CLAN_ID or '').strip()
         if (AUTO_JOIN_CLAN or bool(clan_id)) and _target_clan:
             _auid = str(ad.get('auth_uid') or acc_id)
-            with _clan_file_lock:
-                _done = set()
-                if os.path.exists(CLAN_STATE_FILE):
-                    try:
-                        with open(CLAN_STATE_FILE, 'r', encoding='utf-8') as _cf:
-                            _done = set(json.load(_cf))
-                    except Exception:
-                        _done = set()
-            if _auid in _done:
+            _rel = str(ad.get('release_version') or _jwt_release_version(ad.get('token')) or '')
+            if _clan_state_has(_auid):
                 print_info(f'[CLAN] {_auid} already in clan (saved) - skip')
             else:
-                _okj = False
-                for _ct in range(2):
+                _joined_ok = False
+                _attempt_no = 0
+                while not bot_state.is_paused(acc_id) and not bot_state.is_paused(_auid):
+                    _attempt_no += 1
                     try:
-                        await asyncio.sleep(1.0 if _ct == 0 else 15.0)
-                        _okj, _errj = await join_clan(ad['token'], _target_clan, region_hint=reg, server_url=ad.get('server_url'))
-                        if _okj:
-                            break
-                        if 'ALREADY_IN' in str(_errj).upper():
-                            print_info(f'[CLAN] {_auid} already in a clan - done')
-                            _okj = True
-                            break
+                        _okj, _errj = await join_clan(ad['token'], _target_clan, region_hint=reg, server_url=ad.get('server_url'), release_version=_rel)
                     except Exception as _ce:
-                        print_warning(f'[CLAN] {_ce}')
-                if _okj:
-                    with _clan_file_lock:
-                        _done2 = set()
-                        if os.path.exists(CLAN_STATE_FILE):
-                            try:
-                                with open(CLAN_STATE_FILE, 'r', encoding='utf-8') as _cf:
-                                    _done2 = set(json.load(_cf))
-                            except Exception:
-                                _done2 = set()
-                        _done2.add(_auid)
-                        try:
-                            with open(CLAN_STATE_FILE, 'w', encoding='utf-8') as _cf:
-                                json.dump(sorted(_done2), _cf)
-                        except Exception:
-                            pass
+                        _okj, _errj = False, str(_ce)
+                    if _okj:
+                        mark_clan_joined(_auid)
+                        _joined_ok = True
+                        break
+                    if 'ALREADY_IN' in str(_errj).upper():
+                        print_info(f'[CLAN] {_auid} already in a clan - marking joined')
+                        mark_clan_joined(_auid)
+                        _joined_ok = True
+                        break
+                    print_warning(f'[CLAN] Join not complete for {_auid} ({_errj}) — holding matchmaking (attempt #{_attempt_no})')
+                    await asyncio.sleep(min(5.0, 1.0 + _attempt_no * 0.5))
+                if not _joined_ok:
+                    print_warning(f'[CLAN] {_auid} not joined to guild {_target_clan}; matchmaking blocked')
+                    return
         if USER_GAME_UID:
 
             async def _cap_friend_loop():
@@ -4413,7 +4532,7 @@ async def run_account_worker(ad, label, group_id=None, clan_id=None):
                     try:
                         _url = f"{ad['server_url'].rstrip('/')}/ConfirmFriendRequest"
                         _pl = bytes.fromhex(encrypt_api(create_proto({'1': int(USER_GAME_UID), '2': int(acc_id)}).hex()))
-                        _hd = {'authorization': f"Bearer {ad['token']}", 'host': ad['server_url'].replace('https://', '').split('/')[0], 'x-ga': 'v1 1', 'content-type': 'application/x-www-form-urlencoded', 'accept-encoding': 'deflate, gzip', 'releaseversion': str(ad.get('release_version', 'OB55')), 'user-agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)', 'accept': '*/*', 'x-unity-version': '2018.4.12f1'}
+                        _hd = {'authorization': f"Bearer {ad['token']}", 'host': ad['server_url'].replace('https://', '').split('/')[0], 'x-ga': 'v1 1', 'content-type': 'application/x-www-form-urlencoded', 'accept-encoding': 'deflate, gzip', 'releaseversion': str(ad.get('release_version') or _jwt_release_version(ad.get('token')) or 'OB56'), 'user-agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)', 'accept': '*/*', 'x-unity-version': '2018.4.12f1'}
                         await client.post(_url, headers=_hd, content=_pl, timeout=8.0)
                     except Exception:
                         pass
@@ -4427,7 +4546,7 @@ async def run_account_worker(ad, label, group_id=None, clan_id=None):
         if ENABLE_HTTP_PING:
             _phost = str(ad.get('login_host') or PING_URL).rstrip('/')
             _purl = _phost if _phost.endswith('/Ping') else _phost + '/Ping'
-            ping_task = asyncio.create_task(ping_worker(acc_id, ad['token'], ad.get('release_version', 'OB55'), region=reg, ping_url=_purl))
+            ping_task = asyncio.create_task(ping_worker(acc_id, ad['token'], ad.get('release_version') or _jwt_release_version(ad.get('token')) or 'OB56', region=reg, ping_url=_purl))
             if DEBUG_TEAM_PACKETS:
                 print_success(f'[PING] Started {acc_id}')
 
@@ -4447,21 +4566,18 @@ async def run_account_worker(ad, label, group_id=None, clan_id=None):
                 except Exception:
                     pass
         exp_task = asyncio.create_task(exp_refresher())
-        await functional_battle_royale(ad['functional_addrs'], tcp_online, ad.get('region', 'BD'), ad.get('client_version', '1.132.21'), ad['aes_ak'], ad['iv_i'], account_id=acc_id, account_data=ad, account_level=int(ad.get('level', 2) or 2), group_id=group_id)
+        await functional_battle_royale(ad['functional_addrs'], tcp_online, ad.get('region', 'BD'), ad.get('client_version') or '1.135.3', ad['aes_ak'], ad['iv_i'], account_id=acc_id, account_data=ad, account_level=int(ad.get('level', 2) or 2), group_id=group_id)
     except asyncio.CancelledError:
         raise
     except Exception as e:
         print_error(f'run_account_worker {label}: {e}')
     finally:
-        for t in (info_task, exp_task, ping_task, cap_task):
-            if t and (not t.done()):
+        _bg_tasks = [t for t in (info_task, exp_task, ping_task, cap_task) if t]
+        for t in _bg_tasks:
+            if not t.done():
                 t.cancel()
-        for t in (info_task, exp_task, ping_task, cap_task):
-            if t:
-                try:
-                    await t
-                except Exception:
-                    pass
+        if _bg_tasks:
+            await asyncio.gather(*_bg_tasks, return_exceptions=True)
 
 async def account_loop_guest(uid, password, region_override=None, clan_override=None, group_id=None):
     while True:
