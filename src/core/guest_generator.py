@@ -652,6 +652,9 @@ class GarenaClient:
                         return cand
                     body_low = resp.text.lower()
                     self.last_error = f"MajorRegister HTTP {resp.status_code}: {resp.text[:100]}"
+                    if resp.status_code >= 500:
+                        # Version/protocol mismatch: retrying other nicknames cannot help.
+                        return None
                     if "dirty" in body_low or "exist" in body_low or "invalid" in body_low:
                         break
                 except Exception as e:
